@@ -90,17 +90,59 @@ class InstallDshTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(flag_and_env, "skills", "z-brainstorming", "SKILL.md")))
         self.assertFalse(os.path.exists(os.path.join(self.home, "ignored")))
 
-    def test_oversize_description_is_rejected_before_any_copy(self):
+    def test_long_description_warns_but_still_installs(self):
+        # dsh never drops a skill for a long description: the session catalog renders the
+        # first 500 characters by default, so a long one is truncated there, not rejected.
         copy_root = self.copied_tree()
         skill_md = os.path.join(copy_root, "z-git-diff-summary", "SKILL.md")
         with open(skill_md, encoding="utf-8") as fh:
             text = fh.read()
         with open(skill_md, "w", encoding="utf-8") as fh:
-            fh.write(text.replace("description: ", "description: " + "x" * 1100, 1))
+            fh.write(text.replace("description: ", "description: " + "x" * 200, 1))
+        r = self.run_install(root=copy_root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("500", r.stderr)
+        self.assertIn("truncat", r.stderr)
+        self.assertTrue(os.path.isfile(self.target("z-git-diff-summary", "SKILL.md")))
+
+    def test_legacy_invocation_key_is_rejected_before_any_copy(self):
+        # dsh parses the kebab-case keys only; a legacy camelCase key makes it skip the skill.
+        copy_root = self.copied_tree()
+        skill_md = os.path.join(copy_root, "z-idea-to-spec", "SKILL.md")
+        with open(skill_md, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(skill_md, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("---\n", "---\nmodelInvocable: true\n", 1))
         r = self.run_install(root=copy_root)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("1024", r.stderr)
+        self.assertIn("modelInvocable", r.stderr)
+        self.assertIn("disable-model-invocation", r.stderr)
         self.assertEqual(os.listdir(self.home), ["tree"])
+
+    def test_duplicate_skill_name_is_rejected_before_any_copy(self):
+        # dsh resolves duplicates first-wins and hides the rest, so a clash installs one skill.
+        copy_root = self.copied_tree()
+        skill_md = os.path.join(copy_root, "z-idea-to-spec", "SKILL.md")
+        with open(skill_md, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(skill_md, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("name: z-idea-to-spec\n", "name: z-git-diff-summary\n", 1))
+        r = self.run_install(root=copy_root)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("duplicate", r.stderr)
+        self.assertEqual(os.listdir(self.home), ["tree"])
+
+    def test_orphan_z_folder_warns_and_stays(self):
+        # dsh scans every top-level bundle, so an install this tree no longer ships still loads.
+        self.assertEqual(self.run_install().returncode, 0)
+        orphan = self.target("z-retired")
+        os.makedirs(orphan)
+        with open(os.path.join(orphan, "SKILL.md"), "w", encoding="utf-8") as fh:
+            fh.write("---\nname: z-retired\ndescription: old\n---\n")
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WARN: orphan: " + orphan, r.stdout)
+        self.assertTrue(os.path.isdir(orphan))
 
     def test_non_kebab_case_name_is_rejected_before_any_copy(self):
         copy_root = self.copied_tree()
