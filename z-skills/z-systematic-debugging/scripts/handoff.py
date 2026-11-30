@@ -856,8 +856,8 @@ def _slow_ship(when, check=True):
         gates = (" -- <paths this task changed>. slow-done files the summary under .done-slow "
                  "and commits nothing. Show the summary table in the chat.")
     return (
-        " %s, write the summary table (columns: the idea, what was done, what verified it; "
-        "then a Leftovers line and a Rollback line; English ASCII) and run this handoff.py "
+        " %s, write the summary table in Vietnamese (columns: the idea, what was done, what "
+        "verified it; then a Leftovers line and a Rollback line) and run this handoff.py "
         "slow-done --summary-file <md>%s Do not push. Do not commit any other path."
         % (when, gates))
 
@@ -1809,10 +1809,12 @@ _SUMMARY_LABELS = ("Leftovers:", "Rollback:")
 
 
 def _summary_problems(text):
-    """What a SLOW summary lacks: ASCII, one table with a data row, both labels."""
+    """What a SLOW summary lacks: one table with a data row, both labels.
+
+    The summary is Vietnamese, so UTF-8 (checked when the file is read)
+    replaces the old ASCII gate.
+    """
     problems = []
-    if not text.isascii():
-        problems.append("not English ASCII")
     rows = []
     for line in text.splitlines():
         if line.lstrip().startswith("|"):
@@ -1831,7 +1833,11 @@ def _summary_dest(root, text):
     """<root>/.done-slow/<date>-<time>-<slug>.md; -2, -3 on a name collision."""
     title = next((line.lstrip("#").strip() for line in text.splitlines()
                   if line.startswith("#")), "summary")
-    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48].rstrip("-")
+    # Vietnamese titles keep readable slugs: drop the tone marks, đ stays a d.
+    plain = unicodedata.normalize("NFD", title.lower())
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    slug = re.sub(r"[^a-z0-9]+", "-", plain.replace("\u0111", "d"))
+    slug = slug.strip("-")[:48].rstrip("-")
     base = os.path.join(root, ".done-slow",
                         "%s-%s" % (time.strftime("%Y-%m-%d-%H%M"), slug or "summary"))
     dest, count = base + ".md", 1
@@ -1914,7 +1920,7 @@ def cmd_slow_done(args):
             text = fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         print("FAIL summary: cannot read it (%s)" % exc)
-        print("NEXT: write the summary file as UTF-8 English ASCII and run "
+        print("NEXT: write the summary file as UTF-8 Vietnamese and run "
               "slow-done again. Do not push.")
         return 2
     problems = _summary_problems(text)

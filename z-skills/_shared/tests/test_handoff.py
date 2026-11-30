@@ -904,6 +904,27 @@ class SlowDoneTests(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain").stdout.strip(),
                          "?? notes.txt")
 
+    def test_a_vietnamese_summary_files_and_slugs_without_marks(self):
+        # .done-slow summaries are Vietnamese: tone marks pass the gate and the
+        # filed name stays ASCII ("đăng nhập" keeps its d).
+        vietnamese = (
+            "# Tóm tắt SLOW: thêm giới hạn thử đăng nhập\n\n"
+            "| # | Ý tưởng | Đã làm gì | Cái gì xác nhận |\n"
+            "| --- | --- | --- | --- |\n"
+            "| 1 | Giới hạn số lần thử đăng nhập | app.py kèm một test | bộ test xanh |\n\n"
+            "Leftovers: không còn\n"
+            "Rollback: git revert HEAD\n")
+        self.write_summary(vietnamese)
+        self.change()
+        rc, out, err = self.done(["app.py"], check="true")
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("SUMMARY .done-slow/", out)
+        filed = self.filed()
+        self.assertEqual(len(filed), 1, out)
+        self.assertRegex(
+            filed[0],
+            r"^\d{4}-\d{2}-\d{2}-\d{4}-tom-tat-slow-them-gioi-han-thu-dang-nhap\.md$")
+
     def test_a_changed_file_needs_a_check(self):
         self.write_summary()
         self.change()
@@ -934,7 +955,6 @@ class SlowDoneTests(unittest.TestCase):
              "no 'Leftovers:' line"),
             ("no rollback", SUMMARY.replace("Rollback: git revert HEAD\n", ""),
              "no 'Rollback:' line"),
-            ("not ascii", SUMMARY + "\u1ea1\n", "not English ASCII"),
             ("empty label", SUMMARY.replace("Leftovers: none", "Leftovers:"),
              "no 'Leftovers:' line"),
         )
