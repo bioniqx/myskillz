@@ -36,6 +36,37 @@ class ModeOfTests(unittest.TestCase):
         self.assertEqual(handoff.mode_of("do not use FAST mode", ""), "fast")
         self.assertEqual(handoff.mode_of("without slow mode please", ""), "fast")
 
+    def test_a_gated_slow_mention_is_not_a_request(self):
+        self.assertEqual(
+            handoff.mode_of("chi khi co yeu cau moi chay SLOW mode", ""), "fast")
+        self.assertEqual(
+            handoff.mode_of("moi co quyen chay SLOW mode khi can", ""), "fast")
+        self.assertEqual(
+            handoff.mode_of("only on explicit request run SLOW mode", ""), "fast")
+
+    def test_a_fast_directive_wins_over_the_gated_rule_line(self):
+        # 2026-12-01, the message that found the defect: the head asks FAST,
+        # the prose only states that SLOW needs an explicit request.
+        self.assertEqual(
+            handoff.mode_of(
+                "FAST mode.\n\n"
+                "M\u1eafc \u0111\u1ecbnh c\u00e1c skill (ngo\u1ea1i tr\u1eeb skill li\u00ean quan video).\n"
+                "Ch\u1ebf \u0111\u1ed9 m\u1eb7c \u0111\u1ecbnh lu\u00f4n l\u00e0 FAST mode, "
+                "khi c\u00f3 y\u00eau c\u1ea7u m\u1edbi c\u00f3 quy\u1ec1n ch\u1ea1y SLOW mode.", ""),
+            "fast")
+
+    def test_the_gated_rule_line_alone_is_not_a_slow_request(self):
+        self.assertEqual(
+            handoff.mode_of("khi co yeu cau moi co quyen chay SLOW mode", ""), "fast")
+        self.assertEqual(
+            handoff.mode_of("khi co yeu cau moi co quyen chay SLOW mode", "slow"),
+            "slow")
+
+    def test_an_ungated_slow_request_still_wins(self):
+        self.assertEqual(handoff.mode_of("chay SLOW mode giup anh", ""), "slow")
+        self.assertEqual(
+            handoff.mode_of("FAST mode nhung sau do chuyen sang SLOW", ""), "slow")
+
     def test_empty_text_is_fast(self):
         self.assertEqual(handoff.mode_of("", "slow"), "fast")
         self.assertEqual(handoff.mode_of("   \n", ""), "fast")

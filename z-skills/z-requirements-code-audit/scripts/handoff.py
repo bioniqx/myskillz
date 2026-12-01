@@ -38,6 +38,7 @@ state (mode.json, .audit) or fetch a git base. It never calls a model itself.
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -616,6 +617,29 @@ def _refuses_mode(folded, word):
         r"|\bno\s*%s\b)" % (word, word, word)).search(folded) is not None
 
 
+# A permission clause states the mode rule, it does not request the mode:
+# "chi khi co yeu cau moi co quyen chay SLOW mode" keeps FAST. The clause
+# must sit in the 40 folded characters before the match ("khi co yeu cau
+# moi co quyen chay " is 32); a clause after the match is left alone.
+_GATED_MODE = re.compile(
+    r"(chi\s+khi\b"
+    r"|moi\s+co\s+quyen\b"
+    r"|khi\s+co\s+yeu\s+cau\b"
+    r"|only\s+(?:when\s+(?:explicitly\s+)?requested"
+    r"|on\s+(?:an?\s+)?(?:explicit\s+)?request)"
+    r"|if\s+(?:and\s+only\s+if\s+)?asked\b)")
+
+
+def _to_folded(idx, offset):
+    """Folded index of an original offset; idx[i] is folded char i's offset."""
+    return max(0, bisect.bisect_right(idx, offset) - 1)
+
+
+def _gated(folded, idx, start):
+    """True when a permission clause sits just before a mode match."""
+    return _GATED_MODE.search(folded[max(0, start - 40):start]) is not None
+
+
 def _fold_with_index(text):
     """fold_ascii plus idx, where idx[i] is the original offset of folded char i.
 
@@ -636,13 +660,21 @@ def _fold_with_index(text):
     return "".join(out).lower(), idx
 
 
-def _last_mode_pos(text, folded, idx, phrase, caps):
-    """Rightmost match end in original coordinates, -1 when absent."""
+def _last_mode_pos(text, folded, idx, phrase, caps, gate=False):
+    """Rightmost match end in original coordinates, -1 when absent.
+
+    gate=True skips a match that a permission clause introduces; SLOW is
+    request-only, so the clause is only ever a gate for SLOW.
+    """
     best = -1
     for m in phrase.finditer(folded):
+        if gate and _gated(folded, idx, m.start()):
+            continue
         if 0 < m.end() <= len(idx):
             best = max(best, idx[m.end() - 1] + 1)
     for m in caps.finditer(text):
+        if gate and _gated(folded, idx, _to_folded(idx, m.start())):
+            continue
         best = max(best, m.end())
     return best
 
@@ -650,14 +682,15 @@ def _last_mode_pos(text, folded, idx, phrase, caps):
 def mode_of(text, stamped=""):
     """fast or slow. A refusal blocks that mode; the later match wins.
 
-    Text that names neither mode keeps the stamp. An empty text, a missing
-    stamp, and a stored normal are fast.
+    A SLOW match introduced by a permission clause (chi khi co yeu cau,
+    only on request) is not a match. Text that names neither mode keeps
+    the stamp. An empty text, a missing stamp, and a stored normal are fast.
     """
     if not (text or "").strip():
         return "fast"
     folded, idx = _fold_with_index(text)
     fast_at = _last_mode_pos(text, folded, idx, _FAST_PHRASE, _FAST_CAPS)
-    slow_at = _last_mode_pos(text, folded, idx, _SLOW_PHRASE, _SLOW_CAPS)
+    slow_at = _last_mode_pos(text, folded, idx, _SLOW_PHRASE, _SLOW_CAPS, gate=True)
     if _refuses_mode(folded, "fast"):
         fast_at = -1
     if _refuses_mode(folded, "slow"):
