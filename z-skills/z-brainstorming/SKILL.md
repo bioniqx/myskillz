@@ -164,6 +164,15 @@ table, when a lane needs a shell (explorer and researcher have none).
 2. The main thread does classification, merge, the final message, and
    the `DECISION` render — nothing a lane can do.
 3. Never spawn a lane for what one direct call answers.
+4. Every lane carries a wall-clock deadline: append `Deadline: [~10 min;
+   at it stop, return the partial answer and what is missing]` as the
+   slice line before `Question:`. A lane with no completion notification
+   when its deadline passes is stopped with `TaskStop` (load the deferred
+   tool via ToolSearch if the first call fails) and the round continues
+   without it - fold in what arrived, label the rest unverified,
+   re-dispatch at most once. A background Bash task gets an explicit
+   `timeout` or a bounded poll loop; a stray one is stopped before the
+   design is shown. Never block on a lane indefinitely.
 
 ## R3 — Decision, not a second effort ladder
 
@@ -293,6 +302,7 @@ frontmatter ahead of the slice. Do not reconstruct the rules from memory.
 ```
 Task: [ONE LINE]. Root: [ROOT]. Today: [DATE].
 Slice: [SLICE]. Siblings cover (stay out): [SIBLINGS].
+Deadline: [~10 min; at it, stop and return the partial answer plus what is missing].
 Question: [ONE precise question]
 ```
 
@@ -302,6 +312,7 @@ Question: [ONE precise question]
 Task: [ONE LINE]. Today: [DATE].
 Our stack and versions: [FROM LIVE CONTEXT].
 Angle: [ANGLE]. Sibling angles (skip): [SIBLINGS].
+Deadline: [~10 min; at it, stop and return the partial answer plus what is missing].
 Question: [ONE precise question]
 ```
 
