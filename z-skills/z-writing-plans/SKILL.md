@@ -165,10 +165,10 @@ to review every task instead of only the risky ones.
    single message (ZCode runs subagents launched together in parallel), each
    with the prompt `Read <brief path> and follow it
    exactly.`, then run the printed `wait`, `review` and `assemble` commands in
-   that order. The table holds at most the mode cap (3 on FAST, 4 on SLOW)
+   that order. The table holds at most the mode cap (2 on FAST, 3 on SLOW)
    rows, dispatched in ONE message together with the WATCH sleep; more tasks
    go out in waves of that cap (`PLAN_LANE_WIDTH` can only lower it, ceiling
-   4; send the next wave after the previous one replied or LANE-WATCH fired).
+   3; send the next wave after a writer returns or is stopped, not on a poll).
    Tell the user once that `<TOOL> doctor` shows how to enable the fast lane.
 
 # R5 - Stop when the plan is assembled

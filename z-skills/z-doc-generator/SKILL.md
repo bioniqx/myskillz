@@ -2,7 +2,7 @@
 name: z-doc-generator
 description: >-
   Generate accurate Markdown documentation for an existing codebase: one recon
-  scan, then up to 4 parallel writer subagents, then targeted review. Use when
+  scan, then up to 3 parallel writer subagents, then targeted review. Use when
   the user wants to document a project, write or update a README, API reference,
   architecture overview, setup/onboarding guide, user guide, data model, testing
   or deployment doc, handover documentation, or says "document this repo",
@@ -41,7 +41,7 @@ EOF
 | R0 | If the prelude printed `PACE: direct`, that `NEXT` line is the whole run. You write the one named doc yourself. No writer, no reviewer, no Gate. A general "document this repo" is `PACE: full`. When the prelude prints `PACE: slow`, follow that `NEXT`. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`. Under SLOW the Gate (section 3.0) is skipped because nobody answers it: use the star set of section 3.1 or the set the user already named, say so in one line, and launch the writers without waiting for a reply. | Launching an agent for one named doc |
 | R1 | **Turn budget ≤ 4 without a Gate, ≤ 5 with one** (cache hit: ≤ 2). Turn = one main-thread message. The Gate question (§3.0) belongs to Turn 2 and the answer starts Turn 3; only the two §5 exceptions may add a turn. `PACE: direct` ignores this table. Under SLOW there is no turn budget. | Adding a turn a batch could absorb |
 | R2 | **One message = all independent calls.** 1 bash + up to the R3 cap of Tasks go in ONE message. | Sending calls one at a time |
-| R3 | **Wave cap = the LANES line from open (3 on FAST, 4 on SLOW).** More docs → consecutive waves of that cap, biggest doc first. Writers start only after the set is known. Reviewers and one retry stay inside the same cap. The launch message also starts the WATCH sleep open printed. | More agents than the cap, or waiting with no WATCH |
+| R3 | **Wave cap = the LANES line from open (2 on FAST, 3 on SLOW).** More docs → consecutive waves of that cap, biggest doc first. Writers start only after the set is known. Reviewers and one retry stay inside the same cap. The launch message also starts the WATCH sleep open printed. On LANE-WATCH follow that line: do not stop a writer that has started, and do not launch the next wave until a writer returns or is stopped. | More agents than the cap, or waiting with no WATCH |
 | R4 | **One bash call per phase.** Chain with `;` `&&` `2>/dev/null`. | Two bash calls in one phase |
 | R5 | **Zero cold-start reads for subagents.** Inline the facts + brief + file list into every Task prompt. Its first tool call hits target code, never a brief or manifest file. | Subagent reading this skill or the manifest |
 | R6 | **No narration.** No "Let me…", no phase summaries, no pasting doc bodies into the main thread. Docs live on disk. The doc table (§0.1) is the one exception. | Any prose between tool calls |

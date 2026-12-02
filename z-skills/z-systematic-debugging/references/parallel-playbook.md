@@ -18,7 +18,7 @@ Goal: cut wall-clock time with width, without letting parallel work corrupt the 
 | `python3 $S/debug_tool.py scan -j N` | at most 8 API workers | 1 | judgment: read an area, rank suspects |
 | Subagents dispatched by the harness | harness-dependent, see below | 1 message, N agent turns | last resort |
 
-**Subagents are the slow layer here, not the fast one.** Some harnesses dispatch them one at a time no matter how many you request, which turns a wide fan-out into that many sequential runs. Others run foreground subagents truly in parallel. `scan` sidesteps the question: it opens its own threads. Use subagents only when `scan` reports no API key, and then dispatch the prompts in waves of the width it prints (3 on FAST, 4 on SLOW; `OC_MAX_LANES` can only lower that, never raise it past 4), plus the WATCH sleep.
+**Subagents are the slow layer here, not the fast one.** Some harnesses dispatch them one at a time no matter how many you request, which turns a wide fan-out into that many sequential runs. Others run foreground subagents truly in parallel. `scan` sidesteps the question: it opens its own threads. Use subagents only when `scan` reports no API key, and then dispatch the prompts in waves of the width it prints (2 on FAST, 3 on SLOW; `OC_MAX_LANES` can only lower that, never raise it past 3), plus the WATCH sleep. A LANE-WATCH poll does not start the next wave and does not stop a worker that has started.
 
 Volume goes to the shell. Judgment goes to `scan`. Verdicts come only from `experiment`.
 

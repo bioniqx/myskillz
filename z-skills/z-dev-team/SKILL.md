@@ -100,11 +100,11 @@ one read-fix-commit cycle makes the engine retry the slice, which is slower.
 
 #### ZCode protocol
 
-The engine detects ZCode itself (`is_zcode()`: a `DEVTEAM_HARNESS=zcode` override wins, otherwise the vendored detector decides — the skill sitting under `~/.zcode/skills/` marks it). The provider defaults to `glm` there (mode cap: 3 on FAST, 4 on SLOW), and `doctor --harness zcode --fix` installs the six agents user-level into `~/.zcode/agents/` and merges the guard hooks into `~/.zcode/cli/config.json` (`start` runs it automatically). The Conductor routes every lane through ZCode's `Agent` tool. Follow these rules:
+The engine detects ZCode itself (`is_zcode()`: a `DEVTEAM_HARNESS=zcode` override wins, otherwise the vendored detector decides — the skill sitting under `~/.zcode/skills/` marks it). The provider defaults to `glm` there (mode cap: 2 on FAST, 3 on SLOW), and `doctor --harness zcode --fix` installs the six agents user-level into `~/.zcode/agents/` and merges the guard hooks into `~/.zcode/cli/config.json` (`start` runs it automatically). The Conductor routes every lane through ZCode's `Agent` tool. Follow these rules:
 
-1. `Agent` (the Task alias) takes `subagent_type`, `description`, `prompt`, `run_in_background` and no per-dispatch `model`. Launch every printed `Agent →` line in ONE message with `run_in_background: true`, prompt verbatim, and never add a `model` parameter. In that same message start the printed `WATCH: sleep … && echo LANE-WATCH` as a background Bash. On `LANE-WATCH`, run `devteam next` and act on every `STALLED?` line. The printed lines carry no `model:` segment: every RED dispatch and every strong slice (risk high / size large / retried) route to `z-programmer-strong`, the other GREEN dispatches to `z-programmer-lite`. The agent file has no model id, so the lane uses the session model. Do not add a model id.
+1. `Agent` (the Task alias) takes `subagent_type`, `description`, `prompt`, `run_in_background` and no per-dispatch `model`. Launch every printed `Agent →` line in ONE message with `run_in_background: true`, prompt verbatim, and never add a `model` parameter. In that same message start the printed `WATCH: sleep … && echo LANE-WATCH` as a background Bash. That sleep is 120 seconds. On `LANE-WATCH`, run `devteam next` at once. Act on every `UNCLAIMED` line (TaskStop that agent first, then launch the reprint once) and every `STALLED?` line. If `next` prints `WATCH` again, start that sleep and end the turn. Do not TaskStop a lane that is not named on those lines. The printed lines carry no `model:` segment: every RED dispatch and every strong slice (risk high / size large / retried) route to `z-programmer-strong`, the other GREEN dispatches to `z-programmer-lite`. The agent file has no model id, so the lane uses the session model. Do not add a model id.
 2. ZCode has no SubagentStop event, but `doctor --harness zcode --fix` installs a Stop hook in `~/.zcode/cli/config.json` that routes programmer Stops through `guard.py`, which writes the `.done`/`.blocked` marker. Treat the lane completion notification as the wake-up. Run `devteam next [<id>]` with the finished slice's id. The Stop gate wrote the marker, and the engine-side integrate re-check (claim, worktree, RED/GREEN, footprints) still gates the merge.
-3. `SendMessage` and `TaskStop` exist. Answer a `BLOCKED` question, or send a `REJECTED` / `NOT READY` / `MERGE ERROR` fix, with `SendMessage` to that agent. `TaskStop` a stuck lane first, then cold-retry with `devteam retry <id>`. Stuck is the `STALLED?` line, which appears only after the WATCH sleep wakes you: TaskStop, retry once, and on the second miss run that slice's proof on the main thread and keep the other lanes moving. Do not sit waiting for a notification. The engine reads no ZCode transcripts, so the WATCH sleep is the wake-up.
+3. `SendMessage` and `TaskStop` exist. Answer a `BLOCKED` question, or send a `REJECTED` / `NOT READY` / `MERGE ERROR` fix, with `SendMessage` to that agent. `TaskStop` a stuck lane first, then cold-retry with `devteam retry <id>`. Stuck is an `UNCLAIMED` line (never started) or a `STALLED?` line (silent past the stall). The poll is 120 seconds, so a dropped launch is not left for the stall. TaskStop, retry once, and on the second miss run that slice's proof on the main thread and keep the other lanes moving. Do not sit waiting for a notification. The engine reads no ZCode transcripts, so the WATCH sleep is the wake-up.
 4. Installed agents and hook config load only in a new session. After `doctor --fix` installs or changes agents/hooks, tell the user to open a new ZCode session once (not an app restart).
 
 The hooks are user-level: `guard.py zcode` routes on the payload's `agent_type` — programmer roles run the edit/bash checks, reviewer/leader/investigator roles the read-only checks, and every foreign role silently allows, so ordinary sessions are never affected.
@@ -114,9 +114,9 @@ The hooks are user-level: `guard.py zcode` routes on the payload's `agent_type` 
 Pick the first rule that matches:
 
 1. `PACE: direct`, or one obvious edit with no design choice: do it, run the gate, done. No engine.
-2. A question about the code: launch `Explore` agents in parallel (one per area), answer. No engine.
+2. A question about the code: launch `Explore` agents in parallel, at most the mode cap, one per area, answer. No engine.
 3. `PACE: short`, or one coherent slice under about 6 files: write a one-slice plan of at most two files and `devteam start` it. You do not edit the code. Read `references/plan.md` once while writing that plan, then do not read it again. A short plan runs as one lane; proof and frozen tests stay, and no reviewer lane is launched.
-4. A bug whose cause is not obvious: run `devteam brief-debug "<symptom>" -n 3`, launch every z-investigator in ONE message (the count on the `LAUNCH` line) plus the WATCH sleep, end the turn. The first `ROOT CAUSE FOUND` wins; then one slice through the engine for the fix.
+4. A bug whose cause is not obvious: run `devteam brief-debug "<symptom>"`. The engine clamps the angle count to the mode cap. Launch every z-investigator in ONE message (the count on the `LAUNCH` line) plus the WATCH sleep, end the turn. The first `ROOT CAUSE FOUND` wins; then one slice through the engine for the fix.
 5. "Review this PR / audit this code" with nothing to write: run `devteam review-pr <range> [--shards N]`, launch the reviewers, end the turn, read their reports.
 6. Anything larger (≥2 slices, design choices, shared interfaces, migration/codemod, refactor, test backfill, perf, infra/CI/deploy, docs at scale, new project, feasibility research): use the **Pipeline** below.
 
@@ -128,7 +128,7 @@ Read `references/plan.md` once. It holds slice kinds, profiles, the plan JSON, a
 
 Default profile is `balanced`. `turbo` and `spike` only when the user asks for fast mode, a prototype, or no tests. `spike`: say in one line what is traded. Every strict/balanced code slice runs RED then GREEN as two dispatches: RED on the strong lane, a first GREEN on the default lane. Turbo/spike stay the single-lane SLICE path. The engine still runs RED proof where the profile says so.
 
-`devteam start` installs agents and hooks. If it changed them, tell the user to open a new ZCode session once. The lane window never exceeds the mode cap (3 on FAST, 4 on SLOW). Programmers fill it first; a review uses only leftover slots, same reviewer, same checklist. `DEVTEAM_MAX_PARALLEL` pins the window but cannot raise it above that cap.
+`devteam start` installs agents and hooks. If it changed them, tell the user to open a new ZCode session once. The lane window never exceeds the mode cap (2 on FAST, 3 on SLOW). Programmers fill it first; a review uses only leftover slots, same reviewer, same checklist. `DEVTEAM_MAX_PARALLEL` pins the window but cannot raise it above that cap.
 
 ## Pipeline
 
@@ -189,7 +189,7 @@ Act on each block, in the same turn:
 - `REJECTED` / `NOT READY` / `MERGE ERROR` → the slice stays in flight: `SendMessage` that agent the exact
   fix printed, `next` when it reports. `devteam retry <id>` (cold, fresh worktree, `--files …` to widen;
   the retry runs on the strong lane at max effort) only when it can't be resumed — `TaskStop` a stuck one first.
-- `UNCLAIMED` → those Agent calls never started (a dropped parallel launch). Launch each reprinted line once. Do not start a second copy of a slice that is already running.
+- `UNCLAIMED` → those Agent calls never started (a dropped parallel launch). TaskStop the dropped agent first, then launch each reprinted line once. Do not start a second copy of a slice that is already running.
 - `<id>: REJECTED - PROOF FAILED ...` / `RED PROOF FAILED` → `SendMessage` that agent the printed command and
   output tail verbatim, plus: fix the cause, rerun the command, commit, report. Do not edit anything
   yourself. On the second rejection of the same dispatch the engine prints `retry <id>`: run it.
@@ -261,7 +261,7 @@ branches the user may delete. End with the final slice table.
 ## Speed dials (in order)
 
 `DEVTEAM_PEAK=on` when a big run sits inside Z.ai's peak window (spares credits) · `--tier lite|pro|max` to
-trade width for rate-limit headroom (default `api` is the mode cap, 3 on FAST and 4 on SLOW) · profile `turbo`/`spike` (only when
+trade width for rate-limit headroom (default `api` is the mode cap, 2 on FAST and 3 on SLOW) · profile `turbo`/`spike` (only when
 asked) · `review_batch` / `checkpoint_every` up for very large runs. Effort lives in each
 agent file. Past `spike` only two rules remain — independent review and one writer per
 path. If asked to cut those, say plainly what breaks, and don't.

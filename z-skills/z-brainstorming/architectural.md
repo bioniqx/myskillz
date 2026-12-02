@@ -26,8 +26,8 @@ SLOW that line asks nothing: the lanes wake this thread, and the next
 message is the design. Budget: 2 human turns, none under SLOW.
 
 **Split.** The request is too open to design (unknown users, goal, or a
-constraint that eliminates whole approaches), or lanes exceed `lanes=` (default 3,
-hard max 4) and must run in waves. On a pace that is neither FAST nor SLOW,
+constraint that eliminates whole approaches), or lanes exceed `lanes=` (default 2,
+hard max 3) and must run in waves. On a pace that is neither FAST nor SLOW,
 send the questions right away and end the turn; next message is the
 design. Under SLOW no question is sent: the open points go to lanes, the lanes
 keep running, and the next message is the design. Budget: 3 human turns,

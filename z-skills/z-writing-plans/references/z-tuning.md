@@ -86,8 +86,8 @@ Override with `PLAN_MODEL_STD` and `PLAN_MODEL_DEEP` (a `deep` id other than
    DISPATCH table. On ZCode, foreground subagents launched together run in
    parallel and this lane is respectable: dispatch each row as one `Agent`
    call in a single message. The agent lane starts at most the mode cap
-   (3 on FAST, 4 on SLOW) in ONE message (`PLAN_LANE_WIDTH` can only lower
-   it, ceiling 4; the api lane keeps 8 threads), plus the WATCH sleep, and
+   (2 on FAST, 3 on SLOW) in ONE message (`PLAN_LANE_WIDTH` can only lower
+   it, ceiling 3; the api lane keeps 8 threads), plus the WATCH sleep, and
    each writer takes up to 4 tasks, because batching beats more workers.
 
 Force a lane with `build --lane api|agent`.

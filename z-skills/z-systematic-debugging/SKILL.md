@@ -25,7 +25,7 @@ EOF
 
 ## R1. One call per phase — do not batch tool calls, batch *inside* one call
 
-GLM-5.3 and the flash-tier models emit few parallel tool calls per turn, and each turn costs seconds of latency; every session model, DeepSeek V4 Pro and Claude Sonnet 5.5 included, uses the same one-call-per-phase plan. So width never lives in your message; it lives inside the tools, which open up to 64 local threads themselves (model/API workers stay at 8 or fewer, agent-lane subagents at 3 on FAST and 4 on SLOW).
+GLM-5.3 and the flash-tier models emit few parallel tool calls per turn, and each turn costs seconds of latency; every session model, DeepSeek V4 Pro and Claude Sonnet 5.5 included, uses the same one-call-per-phase plan. So width never lives in your message; it lives inside the tools, which open up to 64 local threads themselves (model/API workers stay at 8 or fewer, agent-lane subagents at 2 on FAST and 3 on SLOW).
 
 | Phase | Exactly one call | Replaces |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ Read `references/parallel-playbook.md` in the same call as the first command bel
 1. Intermittent → `bash $S/stress.sh -n 40 -- <single test cmd>` for a failure rate, a Wilson interval and failing logs. Measure, never eyeball. Re-run at `-n 200` only when that interval is too wide to decide.
 2. Regression, culprit unknown → diagnose from the current code: read the code path the repro exercises (`debug_tool.py run -j` for parallel greps/reads) and hypothesize; git history is not read.
 3. A test leaves files behind → `bash $S/find-polluter.sh -j 16 <path> '<test glob>'`.
-4. Unknown location or many plausible causes → `python3 $S/debug_tool.py scan --area <pkg> --area <pkg> --question '<one question>' --context-file /tmp/evidence.txt`. It fans out to at most 8 workers at once itself (`-j` above 8 is clamped), with one shared prefix so the cache hits from the second worker on. With no API key it writes the worker prompts to files and tells you to dispatch them as subagents with the `z-debug-worker` agent instead — dispatch them in waves of the width `scan` prints (3 on FAST, 4 on SLOW), plus the WATCH sleep, in one message; ZCode runs subagents launched together in parallel. Beyond that cap, merge cost exceeds the gain. The in-process API fan-out stays at 8.
+4. Unknown location or many plausible causes → `python3 $S/debug_tool.py scan --area <pkg> --area <pkg> --question '<one question>' --context-file /tmp/evidence.txt`. It fans out to at most 8 workers at once itself (`-j` above 8 is clamped), with one shared prefix so the cache hits from the second worker on. With no API key it writes the worker prompts to files and tells you to dispatch them as subagents with the `z-debug-worker` agent instead — dispatch them in waves of the width `scan` prints (2 on FAST, 3 on SLOW), plus the WATCH sleep, in one message; ZCode runs subagents launched together in parallel. On LANE-WATCH follow that line: stop only a worker that never started, and do not launch the next wave on a poll. Beyond that cap, merge cost exceeds the gain. The in-process API fan-out stays at 8.
 5. Everything the swarm returns is a *lead*. Promote a lead to a cause only through `experiment`.
 
 ## R6. Fix-attempt limit

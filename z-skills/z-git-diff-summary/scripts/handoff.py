@@ -721,17 +721,22 @@ def read_mode_stamp():
 # Subagent waves. ZCode wakes the conductor only when an Agent notifies, so a
 # silent lane never reaches a stall check and a wide wave sits for hours.
 # Width is disjoint work: a second copy of the same job does not raise
-# accuracy and spends a full context. HTTP fan-out inside one process stays
-# at zai_client.MAX_PARALLEL; these numbers are Agent calls only.
-FAST_AGENT_CAP = 3
-SLOW_AGENT_CAP = 4
-# Wall clock for a silent lane. A healthy programmer lane at max thoughtLevel
-# still needs the better part of its turn cap, so 12 minutes TaskStops work
-# that is running and the retry is slower. 20 and 45 are long enough for one
-# slice and short enough that a wedged lane cannot sit for hours. The sleep
-# is what makes the limit real: ZCode does not notify when a lane never returns.
+# accuracy and spends a full context. Two concurrent agents on FAST leave a
+# slot for the conductor; three on SLOW is one wave of distinct oracles
+# (code, web, attack), not a fourth copy. HTTP fan-out inside one process
+# stays at zai_client.MAX_PARALLEL; these numbers are Agent calls only.
+FAST_AGENT_CAP = 2
+SLOW_AGENT_CAP = 3
+# Kill clock for a lane that claimed and then went silent. A healthy
+# programmer lane at max thoughtLevel still needs the better part of its
+# turn cap, so 12 minutes TaskStops work that is running and the retry is
+# slower. 20 and 45 are long enough for one slice. They are not the sleep:
+# the conductor polls every WATCH_POLL_S and TaskStops only a lane that
+# never started. A dropped ZCode agent used to sit the whole stall because
+# next never ran until that nap ended.
 FAST_STALL_MIN = 20
 SLOW_STALL_MIN = 45
+WATCH_POLL_S = 120
 
 
 def lane_policy(mode):
@@ -741,25 +746,38 @@ def lane_policy(mode):
     return FAST_AGENT_CAP, FAST_STALL_MIN
 
 
+def watch_line(stall_min):
+    """The only sleep a conductor starts. The sleep is the poll, not the kill."""
+    return (
+        "WATCH: sleep %d && echo LANE-WATCH. "
+        "On LANE-WATCH, TaskStop only a lane that never started, then retry "
+        "that one once. Leave a lane that is working until stall=%dm, then "
+        "TaskStop it, retry once, and finish that unit on the main thread. "
+        "The next wave starts when a lane returns or is stopped, not on a "
+        "poll. If any lane is still out, start this same sleep again. Do not "
+        "sleep the whole stall up front."
+        % (WATCH_POLL_S, int(stall_min))
+    )
+
+
 def lane_banner(mode):
     """Three lines. The last NEXT still wins; these say how wide and when to reap."""
     cap, stall = lane_policy(mode)
     kind = "slow" if mode == "slow" else "fast"
     if kind == "slow":
-        how = ("Quality first: keep the oracle (attack, mutant, falsifier, "
-               "cited quote, review until clean). Do not add a second copy "
-               "of the same lane. Speed is not the goal.")
+        how = ("Quality first: the oracle is the quality (attack, mutant, "
+               "falsifier, cited quote, review until clean). Do not add a "
+               "second copy of the same lane. A lane that never started is "
+               "stopped at the poll so a dead slot does not sit out the stall. "
+               "Speed is not the goal. SLOW starts only when the user asks.")
     else:
-        how = ("FAST is correct because the engine re-runs the check. Do not "
-               "add a second model lane. Do not skip the check to go faster.")
+        how = ("FAST is the default. It is correct because one lane does the "
+               "slice and the engine re-runs the check. A second copy of the "
+               "same lane does not raise accuracy. Do not skip the check to "
+               "go faster. A lane that never started is stopped at the poll.")
     return (
-        "LANES: cap=%d stall=%dm mode=%s" % (cap, stall, kind),
-        "WATCH: in the same message as the Agent calls, background "
-        "`sleep %d && echo LANE-WATCH`. On LANE-WATCH, TaskStop every lane "
-        "still silent, retry it once, then run the engine check on the main "
-        "thread. Do not start the sleep before those agents, and do not wait "
-        "for a notification that never comes."
-        % (stall * 60),
+        "LANES: cap=%d stall=%dm poll=%ds mode=%s" % (cap, stall, WATCH_POLL_S, kind),
+        watch_line(stall),
         "MODE-RULE: " + how,
     )
 
@@ -988,9 +1006,12 @@ def _slow_brainstorm_next(pace, scripts):
         return _slow_fit_next(pace, scripts, "z-brainstorming")
     return ("NEXT: PACE: slow. fast.md stays unread. Round 1: one message, "
             "python3 %s atoms on this same request, plus the fact lanes: code "
-            "lanes, and one web lane per load-bearing fact. Round 2: three "
-            "drafters and three breakers, then check.py close. Then one more "
-            "breaker on the score leader with the fact list reversed, then "
+            "lanes, and one web lane per load-bearing fact, at most %d agents "
+            "in that message. Round 2: three drafters in one wave, then three "
+            "breakers in the next wave, then check.py close. A wave waits for "
+            "a lane to return or to be stopped past stall, not for a poll. "
+            "Then one more breaker on the score leader with the fact list "
+            "reversed, then "
             "python3 %s score --ledger .brainstorm/drafts/ledger.json. Run "
             "python3 %s prove --cap 8 --ledger "
             ".brainstorm/drafts/ledger.json on the load-bearing web facts. "
@@ -1006,7 +1027,7 @@ def _slow_brainstorm_next(pace, scripts):
             "spec, then handoff.py next --self z-brainstorming --event "
             "architectural-approved; that chain does not commit in this step. "
             "Do not re-run open."
-            % (decide, decide, decide, os.path.join(scripts, "ask.py"))
+            % (decide, SLOW_AGENT_CAP, decide, decide, os.path.join(scripts, "ask.py"))
             ) + _slow_ship("For a Spike or a design-only request, once the spec or the "
                            "answer is written")
 
@@ -1188,16 +1209,17 @@ def _prelude(args, text):
                            "answer, then " + how)
             if _line_prefix(out, "MODE=FAN_OUT"):
                 print("PACE: slow")
-                slow_cap, _slow_stall = lane_policy("slow")
+                slow_cap, slow_stall = lane_policy("slow")
                 return 0, ("NEXT: PACE: slow, width FAN_OUT. Dispatch at most "
-                           "%d agents per wave, the next wave after a "
-                           "completion or LANE-WATCH. Each agent returns its "
-                           "section plus CLAIM <quote> :: <chunk file> lines. "
-                           "Do not Read the chunks yourself. Filter every "
-                           "CLAIM through python3 %s --root .; a chunk with "
-                           "zero surviving claims is re-dispatched once, then "
-                           "that chunk is UNVERIFIED, not a guess. Do not "
-                           "re-run open." % (slow_cap, claims)
+                           "%d agents per wave. The next wave starts when a "
+                           "lane returns or is stopped past stall=%dm, not on "
+                           "a poll. %s Each agent returns its section plus "
+                           "CLAIM <quote> :: <chunk file> lines. Do not Read "
+                           "the chunks yourself. Filter every CLAIM through "
+                           "python3 %s --root .; a chunk with zero surviving "
+                           "claims is re-dispatched once, then that chunk is "
+                           "UNVERIFIED, not a guess. Do not re-run open."
+                           % (slow_cap, slow_stall, watch_line(slow_stall), claims)
                            ) + _slow_ship("After the answer is written", check=False)
             return _ok_next(code, out, (
                 "NEXT: PACE: slow. Act on the marker in the prelude "
@@ -1221,10 +1243,9 @@ def _prelude(args, text):
         if _line_prefix(out, "MODE=FAN_OUT"):
             print("PACE: full")
             fast_cap, fast_stall = lane_policy("fast")
-            return 0, ("NEXT: PACE full. One message, at most %d agents, plus "
-                       "WATCH sleep %d in the background, then stop. Do not "
-                       "Read the chunks yourself. Do not re-run open."
-                       % (fast_cap, fast_stall * 60))
+            return 0, ("NEXT: PACE full. One message, at most %d agents. %s "
+                       "Do not Read the chunks yourself. Do not re-run open."
+                       % (fast_cap, watch_line(fast_stall)))
         return _ok_next(code, out, (
             "NEXT: act on the marker in the prelude "
             "(NOT_A_REPO, EMPTY_DIFF, NO_BASE, MODE=INLINE, MODE=READ, "

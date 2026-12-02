@@ -120,7 +120,7 @@ must be named yourself, use `glm-5.3-flash` or `deepseek-flash`. Never promote a
 commands load only in a NEW ZCode session, not on a restart. Invoke the skill with `$z-brainstorming`. Per-turn trigger metadata is the skill name plus a description excerpt of up to 250
 characters, and a description over 1024 characters makes ZCode drop the skill — which is why the
 WHEN clause sits at the front of this skill's description. Agents launched together run in parallel
-and cannot spawn nested subagents, so keep the fan-out flat: width cap 4, default 3 (Live context
+and cannot spawn nested subagents, so keep the fan-out flat: width cap 3, default 2 (Live context
 prints `harness: zcode` with the lane cap in force). Lane economics (R2) are unchanged: every lane
 on the session model. `decide.py score` prints the pick.
 

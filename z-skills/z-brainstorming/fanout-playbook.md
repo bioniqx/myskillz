@@ -1,4 +1,4 @@
-# Fan-out Playbook — up to 4 concurrent lanes (default 3, hard max 4)
+# Fan-out Playbook — up to 3 concurrent lanes (default 2, hard max 3)
 
 Read when planning a wave-based fan-out (more than `lanes=` lanes in total), or when a fan-out fails. Goal: the
 whole exploration costs one tool round plus background time that overlaps
@@ -10,10 +10,12 @@ Capacity facts - Width in 10 seconds - Partition — one axis per lane, no overl
 
 ## 0. Capacity facts
 
-- Lane width: `lanes=` in Live context (default 3, hard max 4). Fewer, fuller
+- Lane width: `lanes=` in Live context (default 2, hard max 3). Fewer, fuller
   lanes beat many tiny ones.
-- Subagents: 8 running at once (the provider's concurrent-call limit). The 9th `Agent` call fails
-  with "Concurrent subagent limit reached" and tells you not to retry.
+- Subagents: never more than `lanes=` at once. A wider wave hangs on ZCode:
+  the extra `Agent` call fails with "Concurrent subagent limit reached" or
+  sits until the poll. Do not retry that call. HTTP calls inside a script
+  stay at 8; that number is not an Agent cap.
 - Subagents run in the background in interactive sessions; results arrive
   as completion notifications. They have WebSearch/WebFetch but not
   AskUserQuestion. Flat fan-outs keep merging and cost under your control.
@@ -21,7 +23,7 @@ Capacity facts - Width in 10 seconds - Partition — one axis per lane, no overl
   not count toward the cap.
 - Live context prints the caps actually in force. Trust it over this page.
 
-The cap is `OC_MAX_LANES` (1..4, default 3); Live context prints it as `lanes=`. Skill
+The cap is `OC_MAX_LANES` (1..3, default 2); Live context prints it as `lanes=`. Skill
 `allowed-tools` pre-approve only the invoking turn; background lanes
 follow session permission rules, which is why WebSearch/WebFetch belong
 in the settings allow-list.

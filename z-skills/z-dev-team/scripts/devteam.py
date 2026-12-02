@@ -75,8 +75,8 @@ Provider + governor (v4):
             per-dispatch model, and `doctor --fix` installs the
             agents verbatim.
   governor  AIMD window over the fan-out: default tier api opens the mode cap at once
-            (PROVIDER_CAP is 4, the SLOW ceiling; FAST hard_cap is 3). DEVTEAM_GLM_TIER=lite|pro|max trades
-            width for gentler rate limits (starts 2/3/3, ceiling 3 or 4); +1 per finished lane; halve on a
+            (PROVIDER_CAP is 3, the SLOW ceiling; FAST hard_cap is 2). DEVTEAM_GLM_TIER=lite|pro|max trades
+            width for gentler rate limits (starts 1/2/2, ceiling 2 or 3); +1 per finished lane; halve on a
             429/1302/1305/overload signal found in the transcripts; DEVTEAM_PEAK=on opts into halving the
             ceiling during the Z.ai peak (Mon–Fri 14–18 UTC+8). A spawn the runtime refused is re-queued; a
             lane that died on an API error is reported with the warm fix. DEVTEAM_MAX_PARALLEL=N pins;
@@ -132,11 +132,11 @@ NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every ba
 LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",
                "status", "finish", "review-pr"}
-PROVIDER_CAP = 4           # absolute subagent ceiling (SLOW). FAST hard_cap is 3. Not zai_client.MAX_PARALLEL.
+PROVIDER_CAP = 3           # absolute subagent ceiling (SLOW). FAST hard_cap is 2. Not zai_client.MAX_PARALLEL.
 RESERVED_MIN = 2            # always free for the leader / an ad-hoc reviewer
 DEFAULT_REVIEW_BATCH = 8
 DEFAULT_CHECKPOINT_EVERY = 8
-MAX_SHARDS = 4              # reviewers per batch (min'd with the hard cap and the live window) — the final review sits on the critical path
+MAX_SHARDS = 3              # reviewers per batch (min'd with the hard cap and the live window) — the final review sits on the critical path
 FILES_PER_SHARD = 10        # auto shard size (smaller shards = shorter critical path, more reviewers)
 NEVER = 10 ** 9             # "not until the end" for review_batch / checkpoint_every
 ENGINE_VERSION = "4.1"
@@ -178,15 +178,15 @@ PROVIDERS = {
 }
 GLM_HOSTS = ("z.ai", "bigmodel.cn")
 
-# --- concurrency governor (AIMD). The dev-team lane window is PROVIDER_CAP (4). Z.ai rate limits are
+# --- concurrency governor (AIMD). The dev-team lane window is PROVIDER_CAP (3). Z.ai rate limits are
 # tied to the plan tier and move, so the governor still adapts the live window below that cap
 # (and off-peak raises it back). The shared HTTP fan-out in other skills stays at 8.
-# A wide ZCode wave queues and looks hung for hours, so the ceiling is 4, not 15. The engine
-# measures instead of guessing: start at the tier window, +1 per productive wake-up, halve on a
-# throttle signal read from Claude Code's own transcripts. The numbers below are ENGINEERING STARTING
-# POINTS, not Z.ai figures — the governor corrects them within a few wake-ups.
-TIERS = {"lite": (2, 3), "pro": (3, 3), "max": (3, 4), "api": (4, 4)}   # (start, ceiling); ceiling <= PROVIDER_CAP
-DEFAULT_TIER = "api"        # SLOW opens 4; FAST hard_cap clamps the live window to 3
+# A wide ZCode wave queues and looks hung for hours, so the ceiling is 3, not 15. FAST clamps
+# to 2. The engine measures instead of guessing: start at the tier window, +1 per productive
+# wake-up, halve on a throttle signal read from Claude Code's own transcripts. The numbers
+# below are ENGINEERING STARTING POINTS, not Z.ai figures — the governor corrects them.
+TIERS = {"lite": (1, 2), "pro": (2, 2), "max": (2, 3), "api": (3, 3)}   # (start, ceiling); ceiling <= PROVIDER_CAP
+DEFAULT_TIER = "api"        # SLOW opens 3; FAST hard_cap clamps the live window to 2
 PEAK_FACTOR = 0.5            # Z.ai peak: Mon–Fri 14:00–18:00 UTC+8 (full credit rate, lower concurrency)
 GOV_COOLDOWN_S = 90          # one cut per burst: signals inside the window after a cut are the same burst
 GOV_MIN = 1
@@ -443,7 +443,7 @@ def footprints_overlap(a, b):
 
 
 def hard_cap(st=None):
-    """Concurrent lanes this run may have: 3 on FAST, 4 on SLOW, never above PROVIDER_CAP."""
+    """Concurrent lanes this run may have: 2 on FAST, 3 on SLOW, never above PROVIDER_CAP."""
     root = (st or {}).get("root") if isinstance(st, dict) else None
     mode = mode_stamp(root) if root else ""
     cap, _stall = handoff.lane_policy("slow" if mode == "slow" else "fast")
@@ -837,6 +837,7 @@ def script_path():
 
 
 LAUNCHES = []      # (kind, label) for every Agent line / background command printed this run
+NEED_POLL = False  # arm_watch prints the poll while a lane is still out and this call launched nobody
 _AGENT_LABEL = re.compile(r"description[=:] ?['\"]([^'\"]*)")
 
 
@@ -1402,15 +1403,25 @@ def stall_lines(root, st, now_ts=None):
             for sid, mins in stalled_lanes(root, st, now_ts)]
 
 
-def arm_watch():
-    """Print the stall sleep after every command that launched agents.
+def note_poll(st):
+    """Ask arm_watch to print the poll even when this call launched nobody."""
+    global NEED_POLL
+    live = any(s.get("status") == "inflight" for s in (st.get("slices") or {}).values())
+    reviewing = any(r.get("status") == "dispatched" for r in (st.get("reviews") or {}).values())
+    if live or reviewing:
+        NEED_POLL = True
 
-    The first wave leaves from `start`, and `next` is only called on a wake-up.
-    A sleep that is not in that same output never starts, so a silent lane
-    blocks the session. One pending sleep is enough: a newer wave keeps the
+
+def arm_watch():
+    """Print a 120s poll after a launch, and again while a lane is still out.
+
+    The sleep is the poll, not the stall. A stall-length sleep is what made a
+    dropped ZCode agent look hung: next, and the unclaimed check, never ran
+    until the nap ended. One pending poll is enough: a newer wave keeps the
     timer that is already running.
     """
-    if not any(k == "agent" for k, _lb in LAUNCHES):
+    launched = any(k == "agent" for k, _lb in LAUNCHES)
+    if not launched and not NEED_POLL:
         return
     if any(lb == "lane-watch" for _k, lb in LAUNCHES):
         return
@@ -1431,12 +1442,12 @@ def arm_watch():
         until = float(st.get("watch_until") or 0)
         if until > now_ts + 30:
             return
-        st["watch_until"] = now_ts + mins * 60
+        st["watch_until"] = now_ts + handoff.WATCH_POLL_S
         try:
             save_state(root, st)
         except Exception:
             pass
-    out("WATCH: sleep %d && echo LANE-WATCH" % (mins * 60))
+    out(handoff.watch_line(mins))
 
 
 def unclaimed_grace():
@@ -1481,7 +1492,8 @@ def print_unclaimed(root, st):
         return
     save_state(root, st)
     out("UNCLAIMED: dispatched but never claimed (a dropped Agent call). "
-        "Launch each reprinted line once. Do not start a second copy of a slice that is already running.")
+        "TaskStop that agent first so it releases the ZCode slot, then launch "
+        "each reprinted line once. Do not start a second copy of a slice that is already running.")
     print_dispatch(st, blocks, [])
 
 
@@ -3883,6 +3895,7 @@ def cmd_next(a):
             out(*[f"  {i}. {s}" for i, s in enumerate(steps, start=1)])
             st["endgame_shown"] = True
             save_state(root, st)
+    note_poll(load_state(root))
 
 
 def ensure_repo():

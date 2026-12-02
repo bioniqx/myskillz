@@ -1,7 +1,7 @@
 """The shared HTTP fan-out cap is 8 and is vendored per skill (no cross-imports).
 
-z-dev-team's lane window (PROVIDER_CAP) is 4 on purpose: those are subagent
-slots, not extra threads inside zai_client. FAST clamps to 3. Do not fold
+z-dev-team's lane window (PROVIDER_CAP) is 3 on purpose: those are subagent
+slots, not extra threads inside zai_client. FAST clamps to 2. Do not fold
 PROVIDER_CAP back into MAX_PARALLEL.
 """
 import os
@@ -12,6 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
+import handoff  # noqa: E402
 import zai_client  # noqa: E402
 
 PY_CONSTANTS = (
@@ -40,22 +41,25 @@ class ProviderCapConsistent(unittest.TestCase):
         rel = "z-dev-team/scripts/devteam.py"
         m = re.search(r"^PROVIDER_CAP\s*=\s*(\d+)\b", read(rel), re.M)
         self.assertIsNotNone(m, "PROVIDER_CAP not found")
-        self.assertEqual(int(m.group(1)), 4)
+        self.assertEqual(int(m.group(1)), 3)
         tiers = re.search(
-            r'^TIERS = \{"lite": \(2, 3\), "pro": \(3, 3\), "max": \(3, 4\), "api": \(4, 4\)\}',
+            r'^TIERS = \{"lite": \(1, 2\), "pro": \(2, 2\), "max": \(2, 3\), "api": \(3, 3\)\}',
             read(rel), re.M)
-        self.assertIsNotNone(tiers, "TIERS no longer match the 4-wide window")
+        self.assertIsNotNone(tiers, "TIERS no longer match the 3-wide window")
         shared = read("_shared/handoff.py")
-        self.assertRegex(shared, r"(?m)^FAST_AGENT_CAP = 3$")
-        self.assertRegex(shared, r"(?m)^SLOW_AGENT_CAP = 4$")
+        self.assertRegex(shared, r"(?m)^FAST_AGENT_CAP = 2$")
+        self.assertRegex(shared, r"(?m)^SLOW_AGENT_CAP = 3$")
         self.assertRegex(shared, r"(?m)^FAST_STALL_MIN = 20$")
         self.assertRegex(shared, r"(?m)^SLOW_STALL_MIN = 45$")
+        self.assertRegex(shared, r"(?m)^WATCH_POLL_S = 120$")
+        self.assertIn("sleep 120 && echo LANE-WATCH", handoff.watch_line(20))
+        self.assertNotIn("sleep 1200", handoff.watch_line(20))
 
     def test_context_sh_c8_clamps_to_agent_ceiling(self):
         rel = "z-brainstorming/scripts/context.sh"
         m = re.search(r"^c8\(\)\s*\{.*$", read(rel), re.M)
         self.assertIsNotNone(m, "c8() not found in " + rel)
-        self.assertRegex(m.group(0), r"-gt 4 \]; then echo 4\b")
+        self.assertRegex(m.group(0), r"-gt 3 \]; then echo 3\b")
         self.assertNotIn("-gt %d" % zai_client.MAX_PARALLEL, m.group(0))
 
 

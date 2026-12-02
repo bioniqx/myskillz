@@ -3586,7 +3586,7 @@ def _print_dispatch(c, wave, batches, agent, role, header):
         print(header + " -- emit ALL of these in ONE message (they are independent):")
     print("  " + ZCODE_DISPATCH)
     _cap, _stall = handoff.lane_policy(handoff.read_mode_stamp())
-    print("  WATCH: sleep %d && echo LANE-WATCH" % (_stall * 60))
+    print("  " + handoff.watch_line(_stall))
     for i, (name, p) in enumerate(batches):
         if i and i % lanes == 0:
             print("  -- wave %d (after the previous wave finished) --" % (i // lanes + 1))

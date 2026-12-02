@@ -1570,8 +1570,7 @@ def build_agent_lane(a, plan_path, plan, cs, repo, work, spec, warns, key, src):
              "DISPATCH %d writers in waves of at most %d (send the next wave after the previous one replied)"
              % (len(groups), width)) + " | one subagent per row, the AGENT column names it | description 'plan <ID>'",
             "prompt (verbatim): Read <brief path> and follow it exactly.",
-            "WATCH: sleep %d && echo LANE-WATCH" % (
-                handoff.lane_policy(handoff.read_mode_stamp())[1] * 60),
+            handoff.watch_line(handoff.lane_policy(handoff.read_mode_stamp())[1]),
             "ID   AGENT                   MODEL        TASKS     BRIEF"]
     rows = dispatch_lines(groups, work, "write", installed)
     tail = ["THEN: %s wait %s" % (qtool(), shlex.quote(plan_path)),
@@ -1773,8 +1772,7 @@ def cmd_review(a):
     rows = [summary,
             "DISPATCH %d reviewers in ONE message | the `%s` agent | do not name a model; the agent follows the session model | description 'review <ID>'" % (len(groups), agent),
             "prompt (verbatim): Read <brief path> and follow it exactly.",
-            "WATCH: sleep %d && echo LANE-WATCH" % (
-                handoff.lane_policy(handoff.read_mode_stamp())[1] * 60),
+            handoff.watch_line(handoff.lane_policy(handoff.read_mode_stamp())[1]),
             "ID   MODEL   TASKS     BRIEF"] + dispatch_lines(groups, work, "review")
     rows.append("THEN run: %s wait %s --review" % (qtool(), shlex.quote(plan_path)))
     for r in rows:
