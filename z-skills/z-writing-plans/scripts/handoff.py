@@ -727,13 +727,10 @@ def read_mode_stamp():
 # stays at zai_client.MAX_PARALLEL; these numbers are Agent calls only.
 FAST_AGENT_CAP = 2
 SLOW_AGENT_CAP = 3
-# Kill clock for a lane that claimed and then went silent. A healthy
-# programmer lane at max thoughtLevel still needs the better part of its
-# turn cap, so 12 minutes TaskStops work that is running and the retry is
-# slower. 20 and 45 are long enough for one slice. They are not the sleep:
-# the conductor polls every WATCH_POLL_S and TaskStops only a lane that
-# never started. A dropped ZCode agent used to sit the whole stall because
-# next never ran until that nap ended.
+# Kill clock for a lane that claimed and then went silent. The first sleep
+# is WATCH_POLL_S, and it reaps only a lane that never claimed. After that
+# the conductor sleeps the remaining stall in one piece. Polling every 120s
+# for the whole run keeps the conductor thinking and the lane never finishes.
 FAST_STALL_MIN = 20
 SLOW_STALL_MIN = 45
 WATCH_POLL_S = 120
@@ -747,16 +744,16 @@ def lane_policy(mode):
 
 
 def watch_line(stall_min):
-    """The only sleep a conductor starts. The sleep is the poll, not the kill."""
+    """First sleep only. A working lane then gets one stall-length sleep."""
     return (
         "WATCH: sleep %d && echo LANE-WATCH. "
         "On LANE-WATCH, TaskStop only a lane that never started, then retry "
-        "that one once. Leave a lane that is working until stall=%dm, then "
-        "TaskStop it, retry once, and finish that unit on the main thread. "
-        "The next wave starts when a lane returns or is stopped, not on a "
-        "poll. If any lane is still out, start this same sleep again. Do not "
-        "sleep the whole stall up front."
-        % (WATCH_POLL_S, int(stall_min))
+        "that one once. A lane that has started stays: start one sleep of "
+        "%d minutes, not another %d second sleep. On that later LANE-WATCH, "
+        "TaskStop a lane that is still silent, retry once, and finish the "
+        "unit on the main thread. Do not poll every %d seconds. The next "
+        "wave starts when a lane returns or is stopped, not on a poll."
+        % (WATCH_POLL_S, int(stall_min), WATCH_POLL_S, WATCH_POLL_S)
     )
 
 
@@ -774,7 +771,8 @@ def lane_banner(mode):
         how = ("FAST is the default. It is correct because one lane does the "
                "slice and the engine re-runs the check. A second copy of the "
                "same lane does not raise accuracy. Do not skip the check to "
-               "go faster. A lane that never started is stopped at the poll.")
+               "go faster. A lane that never started is stopped at the first "
+               "poll. Do not wake every 2 minutes while it is working.")
     return (
         "LANES: cap=%d stall=%dm poll=%ds mode=%s" % (cap, stall, WATCH_POLL_S, kind),
         watch_line(stall),
@@ -1293,10 +1291,12 @@ def _prelude(args, text):
         short = fast or _line_count(args.spec) <= 80
         if fast:
             success = ("NEXT: PACE fast. Inline path: one write of the plan "
-                       "including every task body, then check. Do not call "
-                       "build. When check passes it prints HANDOFF "
-                       "z-dev-team naming the start command - follow that "
-                       "block in the same turn. Do not re-run open.") + _HOLD
+                       "including every task body, then check. One slice for "
+                       "one behavior. At most 3 slices, and only when their "
+                       "files do not overlap. Every extra slice is another "
+                       "full agent. Do not call build. When check passes it "
+                       "prints HANDOFF z-dev-team naming the start command - "
+                       "follow that block in the same turn. Do not re-run open.") + _HOLD
         elif short:
             success = ("NEXT: PACE short. The spec is short. Use the inline "
                        "path: one write of the plan including every task body, "
@@ -1335,7 +1335,11 @@ def _prelude(args, text):
                        "delta, briefed under .claude/dev-team/reviews/. "
                        "%sDo not re-run open." % _SLOW_REVIEW
                        ) + _slow_ship("After that review is clean, and not before")
-        if pace != "direct" and _chain_is_fast():
+        if mode == "fast" and pace == "full":
+            # Default FAST used to fall through into RED, GREEN, and a reviewer.
+            # That is two long agents per slice, which is the half-day run.
+            pace = "fast"
+        elif pace != "direct" and _chain_is_fast():
             pace = "fast"
         _set_pace_file(pace)
         print("D=%s" % scripts)
@@ -1353,8 +1357,13 @@ def _prelude(args, text):
         elif pace == "fast":
             nxt = ("NEXT: PACE fast. One devteam start on the plan. "
                    "Do not launch z-team-leader. Do not ask. "
-                   "A high-risk slice keeps its review. Do not add a reviewer "
-                   "for any other slice. Do not re-run open."
+                   "Each code slice is one lite lane, ceiling 10 turns. "
+                   "A retry stays on lite. The second miss is the main thread, "
+                   "not z-programmer-strong. A high-risk slice stays on that "
+                   "same lane. Do not add a reviewer and do not split RED and "
+                   "GREEN. The first WATCH "
+                   "is 120s and stops only a lane that never started. Then one "
+                   "stall sleep, not a 2-minute poll loop. Do not re-run open."
                    ) + _ship("After devteam finish succeeds, and not before")
         else:
             nxt = ("NEXT: one engine call using that D= path. "

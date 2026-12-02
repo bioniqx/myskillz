@@ -1,6 +1,10 @@
+import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "z-dev-team", "scripts"))
@@ -121,12 +125,27 @@ class ModeTests(unittest.TestCase):
         slices = {"L": dict(low), "H": dict(high)}
         self.assertTrue(devteam.apply_fast_lane(slices, "fast"))
         self.assertTrue(slices["L"]["fast_lane"])
-        self.assertFalse(slices["H"].get("fast_lane"))
+        self.assertTrue(slices["H"].get("fast_lane"))
         self.assertEqual(devteam.code_mode({"fast": 0}, slices["L"]), "slice")
-        self.assertEqual(devteam.code_mode({"fast": 0}, slices["H"]), "red")
+        self.assertEqual(devteam.code_mode({"fast": 0}, slices["H"]), "slice")
         self.assertIn("z-programmer-lite", devteam.dispatch_route({}, slices["L"], "slice"))
+        self.assertIn("z-programmer-lite", devteam.dispatch_route({}, slices["H"], "slice"))
         slices["L"]["attempt"] = 2
-        self.assertIn("z-programmer-strong", devteam.dispatch_route({}, slices["L"], "slice"))
+        self.assertIn("z-programmer-lite", devteam.dispatch_route({}, slices["L"], "slice"))
+
+    def test_a_claimed_lane_sleeps_the_stall_not_another_poll(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        claim = devteam.claim_file(Path(root), "S1")
+        claim.parent.mkdir(parents=True)
+        claim.write_text(json.dumps({"branch": "b"}))
+        st = {"slices": {"S1": {"status": "inflight", "mode": "slice", "id": "S1",
+                                "dispatched": 1000}}}
+        self.assertEqual(devteam.watch_seconds(Path(root), st, 1000, 20), 20 * 60)
+        self.assertEqual(devteam.watch_seconds(Path(root), st, 1000 + 120, 20), 20 * 60 - 120)
+        bare = {"slices": {"S1": {"status": "inflight", "mode": "slice", "id": "S2",
+                                  "dispatched": 1000}}}
+        self.assertEqual(devteam.watch_seconds(Path(root), bare, 1000 + 120, 20), 120)
 
     def test_split_off_keeps_one_lane(self):
         os.environ["DEVTEAM_SPLIT"] = "off"

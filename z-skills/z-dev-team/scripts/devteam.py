@@ -1232,13 +1232,16 @@ def apply_quick(slices, pace):
 
 
 def apply_fast_lane(slices, pace):
-    """FAST: one programmer lane per code slice. High-risk slices stay on RED then GREEN."""
+    """FAST: one programmer lane per code slice, including high-risk.
+
+    A high-risk split is a second 48-turn agent. The engine still re-runs the
+    tests. SLOW is the path that keeps RED, GREEN, and the reviewer.
+    """
     if pace != "fast":
         return False
     marked = False
     for s in slices.values():
-        if (slice_kind(s) == "code" and s.get("risk") != "high"
-                and not s.get("from_review")):
+        if slice_kind(s) == "code" and not s.get("from_review"):
             s["fast_lane"] = True
             marked = True
     return marked
@@ -1412,13 +1415,37 @@ def note_poll(st):
         NEED_POLL = True
 
 
-def arm_watch():
-    """Print a 120s poll after a launch, and again while a lane is still out.
+def watch_seconds(root, st, now_ts, stall_min):
+    """120s while any lane has not claimed. One remaining-stall sleep after that.
 
-    The sleep is the poll, not the stall. A stall-length sleep is what made a
-    dropped ZCode agent look hung: next, and the unclaimed check, never ran
-    until the nap ended. One pending poll is enough: a newer wave keeps the
-    timer that is already running.
+    A 120s loop for the whole run wakes the conductor on every tick. The
+    conductor thinks before it can sleep again, so the lane is paused for
+    most of the wall clock and a single slice runs for hours.
+    """
+    poll = handoff.WATCH_POLL_S
+    if st is None:
+        return poll
+    inflight = [s for s in (st.get("slices") or {}).values()
+                if s.get("status") == "inflight" and s.get("mode") != "research"]
+    if not inflight:
+        return poll
+    oldest = now_ts
+    for s in inflight:
+        if root is None or not read_claim(root, s["id"]):
+            return poll
+        since = float(s.get("dispatched") or now_ts)
+        if since < oldest:
+            oldest = since
+    remain = int(stall_min * 60 - (now_ts - oldest))
+    return max(60, remain)
+
+
+def arm_watch():
+    """Print the claim poll, or one stall sleep once every lane has claimed.
+
+    One pending sleep is enough: a newer wave keeps the timer that is already
+    running. A dropped launch is visible at 120s. A lane that claimed is not
+    polled again until the stall.
     """
     launched = any(k == "agent" for k, _lb in LAUNCHES)
     if not launched and not NEED_POLL:
@@ -1438,16 +1465,23 @@ def arm_watch():
             st = load_state(root)
         except Exception:
             st = None
+    secs = watch_seconds(root, st, now_ts, mins)
     if st is not None:
         until = float(st.get("watch_until") or 0)
         if until > now_ts + 30:
             return
-        st["watch_until"] = now_ts + handoff.WATCH_POLL_S
+        st["watch_until"] = now_ts + secs
         try:
             save_state(root, st)
         except Exception:
             pass
-    out(handoff.watch_line(mins))
+    if secs <= handoff.WATCH_POLL_S:
+        out("WATCH: sleep %d && echo LANE-WATCH. TaskStop only an UNCLAIMED lane. "
+            "If every lane has claimed, do not start another %ds sleep."
+            % (secs, handoff.WATCH_POLL_S))
+    else:
+        out("WATCH: sleep %d && echo LANE-WATCH. Lanes have started. Do not poll "
+            "sooner. On LANE-WATCH, act on STALLED? only." % secs)
 
 
 def unclaimed_grace():
@@ -1740,9 +1774,10 @@ def cmd_init(a):
     if slow and pace_name:
         pace_name = ""
         _unlink_pace(root)
-    if not pace_name and not slow and _chain_mode_fast(root):
+    if not pace_name and not slow and (_chain_mode_fast(root) or mode_stamp(root) == "fast"):
         # A FAST chain may hand off straight to `start`, skipping the open
-        # prelude and its pace file; init detects the chain itself.
+        # prelude and its pace file. A fast mode stamp is the same lane:
+        # without it, balanced RED then GREEN is two long agents per slice.
         pace_name = "fast"
     st["pace"] = pace_name
     quick = apply_quick(slices, pace_name)
@@ -1774,8 +1809,11 @@ def cmd_init(a):
     if quick:
         out("PACE quick: one lane per code slice; proof and frozen tests stay; no reviewer lane")
     if fast_lane:
-        out("PACE fast: one lane per code slice; high-risk slices keep RED, GREEN, and review; "
-            "proof and frozen tests stay")
+        out("PACE fast: one lite lane per code slice, including high-risk; "
+            "proof and frozen tests stay; no reviewer lane")
+        if n > 3:
+            out("FAST: %d slices. Each slice is one lite lane. Overlapping files run "
+                "one at a time, so this plan is the clock." % n)
     if prof == "spike":
         out("  SPIKE: low-risk slices ship with NO TESTS (single commit); high-risk slices still write tests, in one lane."
             " Say this to the user in one line — it breaks the test-first rule on purpose.")
@@ -2156,8 +2194,9 @@ def dispatch_route(st, s, mode):
     retry_at = 3 if mode == "green" else 2
     strong = (mode == "red" or s.get("risk") == "high" or s.get("size") == "large"
               or attempt >= retry_at)
-    # FAST spends the first attempt on the lite lane. A retry still moves to strong.
-    if s.get("fast_lane") and attempt < retry_at:
+    # FAST stays on the lite ceiling, including the retry. Promoting a retry to
+    # z-programmer-strong (48 turns) is how one slice ran for half a day.
+    if s.get("fast_lane"):
         strong = False
     agent = "z-programmer-strong" if strong else "z-programmer-lite"
     description = s.get("title") or s.get("id") or "slice"

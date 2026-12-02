@@ -243,7 +243,8 @@ class OpenTests(unittest.TestCase):
             ["open", "--self", "z-dev-team"], "fix the failing test in login")
         self.assertEqual(rc, 0)
         self.assertIn("D=", out)
-        self.assertIn("PACE: full", out)
+        self.assertIn("PACE: fast", out)
+        self.assertIn("ceiling 10 turns", out)
         self.assertIn("z-dev-team/scripts", out.replace("\\", "/"))
 
     def test_pace_direct_is_one_file_and_login_stays_full(self):
@@ -661,8 +662,9 @@ class SlowModeTests(unittest.TestCase):
             root, ["open", "--self", "z-dev-team"],
             "FAST fix the billing bug across the repo")
         self.assertEqual(rc, 0, err)
-        self.assertIn("PACE: full", out)
-        self.assertIn("route-first rule", self.binding_next(out))
+        self.assertIn("PACE: fast", out)
+        self.assertIn("ceiling 10 turns", self.binding_next(out))
+        self.assertNotIn("route-first rule", self.binding_next(out))
         self.assertNotIn("PACE: slow", out)
         self.assertNotIn("SLOW decides", self.binding_next(out))
         stamp = os.path.join(root, ".claude", "dev-team", "mode")

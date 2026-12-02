@@ -43,11 +43,15 @@ every task body, then `check`; no `build`. On a clean check it prints
 `HANDOFF z-dev-team` naming the start command; follow it in that same turn.
 
 z-dev-team runs `devteam start` (init reads the fast chain) and loops
-`devteam next` until `devteam finish`. Each code slice that is not high-risk
-is one programmer lane: tests committed first, then the code, tests frozen
-after `commit-red`. No reviewer lane for those slices. A high-risk slice
-keeps RED, GREEN, and review. Do not add a reviewer the engine did not
-print. Do not weaken a test, a gate, or a footprint.
+`devteam next` until `devteam finish`. The plan is one slice for one
+behavior, and at most 3 slices when their files do not overlap. Each code
+slice is one lite lane with a 10-turn ceiling, including a high-risk slice:
+tests committed first, then the code, tests frozen after `commit-red`. A
+retry stays on that lane. The second miss is the main thread, not
+`z-programmer-strong`. Do not add a reviewer and do not split RED and GREEN.
+Do not weaken a test, a gate, or a footprint. The first WATCH is
+120s and stops only a lane that never started. The next sleep is the stall,
+not another 120s poll.
 
 After `devteam finish` succeeds, commit from the repo root. Do not commit
 before that. Run `handoff.py fast-done --message-file <msg> --gitlab-file

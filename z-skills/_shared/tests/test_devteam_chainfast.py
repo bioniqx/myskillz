@@ -83,6 +83,17 @@ class ChainFastTests(unittest.TestCase):
         self.assertEqual(st["pace"], "")
         self.assertNotIn("fast_lane", st["slices"]["S1"])
 
+    def test_fast_mode_stamp_without_a_chain_marks_fast_lane(self):
+        repo = self.new_repo()
+        sd = repo / ".claude" / "dev-team"
+        sd.mkdir(parents=True)
+        (sd / "mode").write_text("fast 1770000000\n")
+        r = self.run_init(repo)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        st = self.state(repo)
+        self.assertEqual(st["pace"], "fast")
+        self.assertIs(st["slices"]["S1"]["fast_lane"], True)
+
     def test_no_chain_and_no_pace_stays_full_lane(self):
         repo = self.new_repo()
         r = self.run_init(repo)

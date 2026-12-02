@@ -167,12 +167,12 @@ table, when a lane needs a shell (explorer and researcher have none).
 4. Every lane carries a wall-clock deadline: append `Deadline: [the stall
    on the LANES line; at it stop, return the partial answer and what is
    missing]` as the slice line before `Question:`. In the same message
-   start the WATCH sleep open printed. That sleep is a 120s poll, not the
-   stall. On LANE-WATCH, TaskStop only a lane that never started, fold in
-   what arrived, label the rest unverified, and re-dispatch that one at
-   most once. A lane that already produced output stays until the stall.
-   If any lane is still out, start the same sleep again. Do not launch the
-   next wave on a poll. A stray background Bash is stopped before the
+   start the WATCH sleep open printed. The first sleep is 120s. On
+   LANE-WATCH, TaskStop only a lane that never started, fold in what
+   arrived, label the rest unverified, and re-dispatch that one at most
+   once. A lane that already produced output gets one stall-length sleep,
+   not another 120s sleep. Do not launch the next wave on a poll. A stray
+   background Bash is stopped before the
    design is shown. Never block on a lane indefinitely.
 
 ## R3 — Decision, not a second effort ladder
@@ -485,7 +485,7 @@ R11 slice. Agents not installed → the built-ins `Explore` (Code) and
 body in front of that slice. Launch every
 lane of the round in ONE message (ZCode runs subagents launched together in
 parallel), plus the WATCH sleep, then end the turn. A lane that may outlive the turn goes out with
-`run_in_background: true`. LANE-WATCH is a 120s poll: stop only a lane that never started, and start the same sleep again while any lane is still out.
+`run_in_background: true`. The first LANE-WATCH stops only a lane that never started. A lane that has started gets one stall-length sleep, not another 120s poll.
 
 ## Visual companion
 
