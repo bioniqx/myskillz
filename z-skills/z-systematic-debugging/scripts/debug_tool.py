@@ -924,8 +924,10 @@ def cmd_scan(a):
             print("  %s: %s" % (WORKER_AGENT, p))
         print("Model for each worker: the cheap/fast tier. Each must answer in the VERDICT shape "
               "written at the top of its file.")
-        print("NEXT: dispatch the %d %s subagents above in waves of at most %d, then read their "
-              "VERDICTs." % (len(briefs), WORKER_AGENT, agent_lanes()))
+        _cap, stall = handoff.lane_policy(handoff.read_mode_stamp())
+        print("WATCH: sleep %d && echo LANE-WATCH" % (stall * 60))
+        print("NEXT: dispatch the %d %s subagents above in waves of at most %d, plus the WATCH "
+              "sleep, then read their VERDICTs." % (len(briefs), WORKER_AGENT, agent_lanes()))
         return 0
 
     base = zai_client.find_base(a.base or "")

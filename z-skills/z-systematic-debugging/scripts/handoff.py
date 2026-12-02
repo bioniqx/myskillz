@@ -725,8 +725,13 @@ def read_mode_stamp():
 # at zai_client.MAX_PARALLEL; these numbers are Agent calls only.
 FAST_AGENT_CAP = 3
 SLOW_AGENT_CAP = 4
-FAST_STALL_MIN = 12
-SLOW_STALL_MIN = 25
+# Wall clock for a silent lane. A healthy programmer lane at max thoughtLevel
+# still needs the better part of its turn cap, so 12 minutes TaskStops work
+# that is running and the retry is slower. 20 and 45 are long enough for one
+# slice and short enough that a wedged lane cannot sit for hours. The sleep
+# is what makes the limit real: ZCode does not notify when a lane never returns.
+FAST_STALL_MIN = 20
+SLOW_STALL_MIN = 45
 
 
 def lane_policy(mode):
@@ -749,9 +754,11 @@ def lane_banner(mode):
                "add a second model lane. Do not skip the check to go faster.")
     return (
         "LANES: cap=%d stall=%dm mode=%s" % (cap, stall, kind),
-        "WATCH: background `sleep %d`; on LANE-WATCH, TaskStop every lane "
+        "WATCH: in the same message as the Agent calls, background "
+        "`sleep %d && echo LANE-WATCH`. On LANE-WATCH, TaskStop every lane "
         "still silent, retry it once, then run the engine check on the main "
-        "thread. Do not wait for a notification that never comes."
+        "thread. Do not start the sleep before those agents, and do not wait "
+        "for a notification that never comes."
         % (stall * 60),
         "MODE-RULE: " + how,
     )

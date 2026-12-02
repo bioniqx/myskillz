@@ -48,8 +48,8 @@ class ProviderCapConsistent(unittest.TestCase):
         shared = read("_shared/handoff.py")
         self.assertRegex(shared, r"(?m)^FAST_AGENT_CAP = 3$")
         self.assertRegex(shared, r"(?m)^SLOW_AGENT_CAP = 4$")
-        self.assertRegex(shared, r"(?m)^FAST_STALL_MIN = 12$")
-        self.assertRegex(shared, r"(?m)^SLOW_STALL_MIN = 25$")
+        self.assertRegex(shared, r"(?m)^FAST_STALL_MIN = 20$")
+        self.assertRegex(shared, r"(?m)^SLOW_STALL_MIN = 45$")
 
     def test_context_sh_c8_clamps_to_agent_ceiling(self):
         rel = "z-brainstorming/scripts/context.sh"

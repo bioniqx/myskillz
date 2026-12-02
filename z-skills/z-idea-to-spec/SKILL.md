@@ -65,7 +65,7 @@ Minimum findings before the interview:
 - **Tech:** current stable versions, APIs/AI models and their current pricing.
 - **Legal/platform risk:** data protection, payments, regulated sectors, app-store rules.
 
-If a subagent tool (Task/Agent) exists, run the five branches in waves of 3 (the default, FAST) or 4 (only when the user said SLOW). Each branch returns findings plus sources. In that same message start a background `sleep 720 && echo LANE-WATCH` (use 1500 under SLOW). On LANE-WATCH, stop a silent branch and retry it once; a second miss is finished on the main thread. FAST still cites every number it uses, or marks it unverified. SLOW does not stop at the first hit: a load-bearing price or legal claim needs a second independent source before it is used.
+If a subagent tool (Task/Agent) exists, run the five branches in waves of 3 (the default, FAST) or 4 (only when the user said SLOW). Each branch returns findings plus sources. In that same message start a background `sleep 1200 && echo LANE-WATCH` (use 2700 under SLOW). On LANE-WATCH, stop a silent branch and retry it once; a second miss is finished on the main thread. FAST still cites every number it uses, or marks it unverified. SLOW does not stop at the first hit: a load-bearing price or legal claim needs a second independent source before it is used.
 
 With no subagent tool, batch the query variants of every branch into one message of web search and fetch calls (several searches in parallel, then the fetches of the most promising sources), never one query per turn.
 

@@ -142,7 +142,7 @@ NEVER = 10 ** 9             # "not until the end" for review_batch / checkpoint_
 ENGINE_VERSION = "4.1"
 FAST_NAMES = {0: "off", 1: "lean", 2: "no-red-run", 3: "spot-review", 4: "spike"}  # legacy --fast labels
 PORT_BASE = 4000
-STALL_MINUTES_DEFAULT = 12  # FAST silence. SLOW is handoff.SLOW_STALL_MIN. Env DEVTEAM_STALL_MINUTES overrides.
+STALL_MINUTES_DEFAULT = 20  # FAST silence. SLOW is handoff.SLOW_STALL_MIN. Env DEVTEAM_STALL_MINUTES overrides.
 UNCLAIMED_GRACE_S = 120      # inflight with no claim file for this long is reprinted (env DEVTEAM_UNCLAIMED_S; 0 disables)
 
 # --- profiles: four independent dials, so speed is bought one trade at a time ------------------
@@ -850,6 +850,8 @@ def out(*lines):
                     LAUNCHES.append(("agent", m.group(1) if m else "?"))
                 elif "run in the BACKGROUND" in part:
                     LAUNCHES.append(("background", "checkpoint"))
+                elif part.startswith("WATCH: sleep "):
+                    LAUNCHES.append(("background", "lane-watch"))
 
 
 def launch_summary():
@@ -1400,17 +1402,40 @@ def stall_lines(root, st, now_ts=None):
             for sid, mins in stalled_lanes(root, st, now_ts)]
 
 
-def print_watch(root, st):
-    """One background sleep per stall window. A silent ZCode lane never notifies, so this sleep is the wake-up."""
-    if not any(s.get("status") == "inflight" for s in (st.get("slices") or {}).values()):
+def arm_watch():
+    """Print the stall sleep after every command that launched agents.
+
+    The first wave leaves from `start`, and `next` is only called on a wake-up.
+    A sleep that is not in that same output never starts, so a silent lane
+    blocks the session. One pending sleep is enough: a newer wave keeps the
+    timer that is already running.
+    """
+    if not any(k == "agent" for k, _lb in LAUNCHES):
         return
+    if any(lb == "lane-watch" for _k, lb in LAUNCHES):
+        return
+    root = None
+    try:
+        root = find_root()
+    except Exception:
+        root = None
     mins = stall_minutes(root)
     now_ts = now()
-    last = float(st.get("watch_at") or 0)
-    if last and now_ts - last < mins * 60:
-        return
-    st["watch_at"] = now_ts
-    save_state(root, st)
+    st = None
+    if root is not None:
+        try:
+            st = load_state(root)
+        except Exception:
+            st = None
+    if st is not None:
+        until = float(st.get("watch_until") or 0)
+        if until > now_ts + 30:
+            return
+        st["watch_until"] = now_ts + mins * 60
+        try:
+            save_state(root, st)
+        except Exception:
+            pass
     out("WATCH: sleep %d && echo LANE-WATCH" % (mins * 60))
 
 
@@ -3815,7 +3840,6 @@ def cmd_next(a):
     print_ready(st)
     out(progress_line(st))
     out(*stall_lines(root, st))
-    print_watch(root, st)
     if gov_line(st):
         out(gov_line(st))
     if do_review:
@@ -4188,7 +4212,6 @@ def cmd_brief_debug(a):
             "")
     out(f"Launch all {n_ang} in ONE message and end the turn. First `ROOT CAUSE FOUND` wins: read that report, "
         f"write the fix slice(s) into plan.md (or `add-fix`), and stop the others with TaskStop if they are moot.")
-    out("WATCH: sleep %d && echo LANE-WATCH" % (stall_minutes(root) * 60))
 
 
 def cmd_status(a):
@@ -5311,6 +5334,7 @@ def main(argv=None):
                 a.fn(a)
         else:
             a.fn(a)
+        arm_watch()
         tail = launch_summary()
         if tail:
             print(tail)
