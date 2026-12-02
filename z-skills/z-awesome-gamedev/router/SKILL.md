@@ -19,6 +19,10 @@ metadata:
 
 # Master Router — Game-Development Skill Dispatcher
 
+ZCode loads the parent `SKILL.md` (`z-awesome-gamedev`). That file's Mode
+section wins when it conflicts with a step here. This file stays the
+dispatcher: its tables are the index.
+
 The entry point for game-development work. It fingerprints the project to pick **one** engine,
 classifies the task from the request, names the **minimal** set of specialized skills, and tells
 you to read them before acting. It **dispatches and composes** — it does not re-teach engine APIs.
@@ -150,8 +154,9 @@ For the exhaustive per-skill trigger list and every engine binding, read
 
 ## 4. Read protocol (progressive disclosure)
 
-1. **Preloaded:** only each skill's `name` + `description` are in context. Decide from those plus
-   the fingerprint — do **not** pre-read bodies.
+1. **Index:** on ZCode the 66 descriptions are not preloaded. Decide from the
+   tables in this file plus the fingerprint. Do **not** pre-read bodies, and
+   do not scan the `skills/` tree to discover names.
 2. **On selection:** read the body of **each chosen** skill's `SKILL.md` — **at most 3 to start**
    (the engine skill + the 1-2 most relevant), and only those. Never bulk-load a whole category.
 3. **On demand:** read a skill's bundled `references/` files only when the subtask needs that

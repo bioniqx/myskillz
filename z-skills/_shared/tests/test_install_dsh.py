@@ -199,7 +199,7 @@ class InstallDshTests(unittest.TestCase):
         self.assertIn("    SKILL.md\n", out)
         self.assertIn("  " + self.target("z-brainstorming") + "/", out)
         self.assertIn("files in %d skill folders" % len(SKILLS), out)
-        self.assertEqual(len(SKILLS), 11)
+        self.assertEqual(len(SKILLS), 12)
 
     def test_missing_home_is_rejected(self):
         r = self.run_install(with_home=False)
