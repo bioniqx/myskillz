@@ -718,6 +718,45 @@ def read_mode_stamp():
     return parts[0] if parts else ""
 
 
+# Subagent waves. ZCode wakes the conductor only when an Agent notifies, so a
+# silent lane never reaches a stall check and a wide wave sits for hours.
+# Width is disjoint work: a second copy of the same job does not raise
+# accuracy and spends a full context. HTTP fan-out inside one process stays
+# at zai_client.MAX_PARALLEL; these numbers are Agent calls only.
+FAST_AGENT_CAP = 3
+SLOW_AGENT_CAP = 4
+FAST_STALL_MIN = 12
+SLOW_STALL_MIN = 25
+
+
+def lane_policy(mode):
+    """(cap, stall_minutes). Missing and fast are the default. Slow is wider by one."""
+    if mode == "slow":
+        return SLOW_AGENT_CAP, SLOW_STALL_MIN
+    return FAST_AGENT_CAP, FAST_STALL_MIN
+
+
+def lane_banner(mode):
+    """Three lines. The last NEXT still wins; these say how wide and when to reap."""
+    cap, stall = lane_policy(mode)
+    kind = "slow" if mode == "slow" else "fast"
+    if kind == "slow":
+        how = ("Quality first: keep the oracle (attack, mutant, falsifier, "
+               "cited quote, review until clean). Do not add a second copy "
+               "of the same lane. Speed is not the goal.")
+    else:
+        how = ("FAST is correct because the engine re-runs the check. Do not "
+               "add a second model lane. Do not skip the check to go faster.")
+    return (
+        "LANES: cap=%d stall=%dm mode=%s" % (cap, stall, kind),
+        "WATCH: background `sleep %d`; on LANE-WATCH, TaskStop every lane "
+        "still silent, retry it once, then run the engine check on the main "
+        "thread. Do not wait for a notification that never comes."
+        % (stall * 60),
+        "MODE-RULE: " + how,
+    )
+
+
 def write_mode_stamp(kind):
     """One line, `fast` or `slow` plus the unix time. Same rules as the pace file."""
     if kind not in ("fast", "slow"):
@@ -1142,14 +1181,16 @@ def _prelude(args, text):
                            "answer, then " + how)
             if _line_prefix(out, "MODE=FAN_OUT"):
                 print("PACE: slow")
-                return 0, ("NEXT: PACE: slow, width FAN_OUT. Dispatch one "
-                           "agent per chunk, in batches as completions arrive; "
-                           "each agent returns its section plus CLAIM <quote> "
-                           ":: <chunk file> lines. Do not Read the chunks "
-                           "yourself. Filter every CLAIM through python3 %s "
-                           "--root .; a chunk with zero surviving claims is "
-                           "re-dispatched once, then that chunk is UNVERIFIED, "
-                           "not a guess. Do not re-run open." % claims
+                slow_cap, _slow_stall = lane_policy("slow")
+                return 0, ("NEXT: PACE: slow, width FAN_OUT. Dispatch at most "
+                           "%d agents per wave, the next wave after a "
+                           "completion or LANE-WATCH. Each agent returns its "
+                           "section plus CLAIM <quote> :: <chunk file> lines. "
+                           "Do not Read the chunks yourself. Filter every "
+                           "CLAIM through python3 %s --root .; a chunk with "
+                           "zero surviving claims is re-dispatched once, then "
+                           "that chunk is UNVERIFIED, not a guess. Do not "
+                           "re-run open." % (slow_cap, claims)
                            ) + _slow_ship("After the answer is written", check=False)
             return _ok_next(code, out, (
                 "NEXT: PACE: slow. Act on the marker in the prelude "
@@ -1172,9 +1213,11 @@ def _prelude(args, text):
                        "Do not re-run open.")
         if _line_prefix(out, "MODE=FAN_OUT"):
             print("PACE: full")
-            return 0, ("NEXT: PACE full. One message, at most 8 agents, then "
-                       "stop. Do not Read the chunks yourself. "
-                       "Do not re-run open.")
+            fast_cap, fast_stall = lane_policy("fast")
+            return 0, ("NEXT: PACE full. One message, at most %d agents, plus "
+                       "WATCH sleep %d in the background, then stop. Do not "
+                       "Read the chunks yourself. Do not re-run open."
+                       % (fast_cap, fast_stall * 60))
         return _ok_next(code, out, (
             "NEXT: act on the marker in the prelude "
             "(NOT_A_REPO, EMPTY_DIFF, NO_BASE, MODE=INLINE, MODE=READ, "
@@ -1496,6 +1539,9 @@ def cmd_open(args):
         nxt = slow_next(nxt)
     print("PRELUDE-RC %d" % rc)
     print("OPEN: stay")
+    stamped = read_mode_stamp()
+    for line in lane_banner(stamped if stamped in ("fast", "slow") else "fast"):
+        print(line)
     print(nxt)
     print("RESULT open action=stay name=%s" % args.self)
     return 0

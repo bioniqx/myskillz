@@ -185,16 +185,18 @@ class WriterGroupingTests(unittest.TestCase):
         self.assertEqual(plan_tool.cap_groups([[1, 2, 3, 4, 5, 6], [7]]), [[1, 2, 3, 4], [5, 6], [7]])
 
     def test_lane_width_default_and_env(self):
+        default = plan_tool.handoff.lane_policy(plan_tool.handoff.read_mode_stamp())[0]
+        ceiling = plan_tool.handoff.SLOW_AGENT_CAP
         with mock.patch.dict(os.environ, {"PLAN_LANE_WIDTH": ""}):
-            self.assertEqual(plan_tool.lane_width(), 8)
+            self.assertEqual(plan_tool.lane_width(), default)
         with mock.patch.dict(os.environ, {"PLAN_LANE_WIDTH": "3"}):
             self.assertEqual(plan_tool.lane_width(), 3)
         with mock.patch.dict(os.environ, {"PLAN_LANE_WIDTH": "x"}):
-            self.assertEqual(plan_tool.lane_width(), 8)
+            self.assertEqual(plan_tool.lane_width(), default)
         with mock.patch.dict(os.environ, {"PLAN_LANE_WIDTH": "0"}):
             self.assertEqual(plan_tool.lane_width(), 1)
         with mock.patch.dict(os.environ, {"PLAN_LANE_WIDTH": "64"}):
-            self.assertEqual(plan_tool.lane_width(), 8)
+            self.assertEqual(plan_tool.lane_width(), ceiling)
 
     def test_model_call_concurrency_never_exceeds_eight(self):
         self.assertEqual(plan_tool.MAX_WORKERS, 8)
@@ -202,7 +204,10 @@ class WriterGroupingTests(unittest.TestCase):
             self.assertEqual(plan_tool.workers_cap(), 8)
         self.assertEqual(plan_tool.workers_cap(64), 8)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "64"}):
-            self.assertEqual(plan_tool.agent_cap()[0], 8)
+            self.assertLessEqual(plan_tool.agent_cap()[0], plan_tool.handoff.SLOW_AGENT_CAP)
+            self.assertEqual(
+                plan_tool.agent_cap()[0],
+                plan_tool.handoff.lane_policy(plan_tool.handoff.read_mode_stamp())[0])
         live, peak, lock = [0], [0], threading.Lock()
 
         def fn(_):

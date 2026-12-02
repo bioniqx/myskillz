@@ -46,7 +46,7 @@ What the script already did (don't redo): background `git fetch` of only the bas
 
 ### FAN_OUT (big diffs only)
 
-In **ONE message**, launch one lane per listed chunk (at most 8; they run concurrently), then end the turn — every lane goes out together. Syntax:
+In **ONE message**, launch one lane per listed chunk (at most the count gather printed, which is 3 on FAST and 4 on SLOW; they run concurrently) plus the WATCH sleep open printed, then end the turn. On LANE-WATCH, stop a silent lane, retry it once, then write that chunk's claims on the main thread. Syntax:
 - ZCode — `Agent` tool: `subagent_type: general-purpose`, description `diff chunk NNN` (do not pass a model; the lane uses the session model).
 Prompt (fill path):
 

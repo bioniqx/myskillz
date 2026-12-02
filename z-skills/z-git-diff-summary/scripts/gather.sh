@@ -11,11 +11,15 @@ OUT_CAP=28500                            # stay under the ~30KB Bash/tool output
 READ_MAX=${GLM_GDS_READ_MAX:-80000}          # <= this: main agent reads chunks itself (no subagents)
 READ_CHUNK=45000                         # per-Read chunk (well under Read token cap)
 FAN_CHUNK=${GLM_GDS_FAN_CHUNK:-64000}        # min bytes per subagent chunk (~18k tokens: one Read)
-MAXN=8
 G="git -c core.quotepath=off -c diff.external= -c color.ui=never"
 
 $G rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo NOT_A_REPO; exit 0; }
 cd "$($G rev-parse --show-toplevel)" || exit 0
+MAXN=3  # FAST subagent wave. SLOW is 4. Same numbers as handoff.lane_policy.
+if [ -f .claude/dev-team/mode ]; then
+  read -r _gmode _ < .claude/dev-team/mode || _gmode=fast
+  [ "$_gmode" = "slow" ] && MAXN=4
+fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/z-gds.XXXXXX") || { echo "GATHER_FAILED (mktemp)"; exit 0; }
 ( find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'z-gds.*' -mmin +180 -exec rm -rf {} + ) >/dev/null 2>&1 &   # GC old runs
 

@@ -197,7 +197,7 @@ Every pass uses that same session-model flash tier. Tier never promotes a pass t
 ## R9 — Fallback lane
 
 No API key → `brief` reports `lane agent` and the pipeline becomes `A plan` → dispatch the printed subagents in
-ONE message (agent-lane width defaults to 8, clamped to 1-8 via `OC_MAX_LANES` — empty or invalid values fall back to 8; batches hold at least 3 items, and when `A plan` prints more batches than lanes, dispatch them in waves of that width and wait for each wave) → `A status` (repeat as they report) → `A queue`, unchanged from there. Re-running `A plan` clears
+ONE message (agent-lane width is 3 on FAST and 4 on SLOW; `OC_MAX_LANES` can only lower it, ceiling 4; batches hold at least 3 items, and when `A plan` prints more batches than lanes, dispatch them in waves of that width, start the printed WATCH sleep, and wait for each wave or for LANE-WATCH) → `A status` (repeat as they report) → `A queue`, unchanged from there. Re-running `A plan` clears
 the earlier findings and verifier batches (`A plan --resume` keeps finished batches); each worker lists in
 `searched` the queries it ran, and the gate rejects a MISSING without them. The batch files carry the
 pre-retrieved excerpts, so the workers mostly judge rather than search. ZCode runs subagents launched together

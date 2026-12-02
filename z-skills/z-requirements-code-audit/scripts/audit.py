@@ -37,6 +37,7 @@ import zipfile
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import decide  # vendored by _shared/sync.sh; closes atoms, the model does not
 import flash_pin  # vendored by _shared/sync.sh
+import handoff  # vendored by _shared/sync.sh; subagent wave cap
 import zai_client  # vendored by _shared/sync.sh
 
 VERSION = "9.0"
@@ -68,7 +69,7 @@ TIERS = {
 }
 DEFAULT_TIER = "std"
 MAX_PARALLEL = 8  # provider limit on concurrent model/API calls: threads, lanes and agents never exceed it
-AGENT_LANES = 8  # default agent-lane width: the provider's full concurrent-call budget (OC_MAX_LANES overrides, clamped to MAX_PARALLEL); the api lane keeps 8 threads
+AGENT_LANES = handoff.FAST_AGENT_CAP  # subagent wave when no stamp; the api lane keeps MAX_PARALLEL threads
 MIN_PER_BATCH = 3  # agent-lane batches hold at least this many items when there are enough: batch, not more workers
 VERIFY_MAX_PER_AGENT = 3  # items per verifier batch on the agent lane (the original's value)
 
@@ -3584,6 +3585,8 @@ def _print_dispatch(c, wave, batches, agent, role, header):
     else:
         print(header + " -- emit ALL of these in ONE message (they are independent):")
     print("  " + ZCODE_DISPATCH)
+    _cap, _stall = handoff.lane_policy(handoff.read_mode_stamp())
+    print("  WATCH: sleep %d && echo LANE-WATCH" % (_stall * 60))
     for i, (name, p) in enumerate(batches):
         if i and i % lanes == 0:
             print("  -- wave %d (after the previous wave finished) --" % (i // lanes + 1))
@@ -3591,12 +3594,14 @@ def _print_dispatch(c, wave, batches, agent, role, header):
 
 
 def _oc_lanes():
-    """Agent-lane width: OC_MAX_LANES, default 8, ceiling 8, never below 1."""
+    """Subagent wave: OC_MAX_LANES, else the mode cap. Ceiling is SLOW_AGENT_CAP. 0 gives 1."""
+    raw = os.environ.get("OC_MAX_LANES")
+    default = handoff.lane_policy(handoff.read_mode_stamp())[0]
     try:
-        n = int(os.environ.get("OC_MAX_LANES") or AGENT_LANES)
+        n = int(raw) if raw else default
     except ValueError:
-        n = AGENT_LANES
-    return max(1, min(MAX_PARALLEL, n))
+        n = default
+    return max(1, min(handoff.SLOW_AGENT_CAP, n))
 
 
 def _even_groups(items, n):

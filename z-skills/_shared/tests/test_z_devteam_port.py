@@ -281,10 +281,16 @@ class DoctorAndStatsTests(Base):
     def test_stall_detection(self):
         root = Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, str(root), True)
-        self.assertEqual(DT.STALL_MINUTES_DEFAULT, 20)
+        self.assertEqual(DT.STALL_MINUTES_DEFAULT, 12)
+        self.assertEqual(DT.hard_cap({}), 3)
         st = {"slices": {"S1": {"status": "inflight", "dispatched": 1000, "history": []}}}
         self.assertEqual(DT.stalled_lanes(root, st, now_ts=1000 + 25 * 60), [("S1", 25)])
         self.assertEqual(DT.stalled_lanes(root, st, now_ts=1000 + 60), [])
+        mode = root / ".claude" / "dev-team"
+        mode.mkdir(parents=True)
+        (mode / "mode").write_text("slow 1\n", encoding="utf-8")
+        self.assertEqual(DT.hard_cap({"root": root}), 4)
+        self.assertEqual(DT.stall_minutes(root), 25)
 
 
 class SourceParityTests(unittest.TestCase):

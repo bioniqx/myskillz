@@ -2,7 +2,7 @@
 name: z-doc-generator
 description: >-
   Generate accurate Markdown documentation for an existing codebase: one recon
-  scan, then up to 8 parallel writer subagents, then targeted review. Use when
+  scan, then up to 4 parallel writer subagents, then targeted review. Use when
   the user wants to document a project, write or update a README, API reference,
   architecture overview, setup/onboarding guide, user guide, data model, testing
   or deployment doc, handover documentation, or says "document this repo",
@@ -14,7 +14,7 @@ metadata:
   harness: zcode | dsh
 ---
 
-# Doc Generator — 8-lane parallel pipeline
+# Doc Generator — capped parallel pipeline
 
 Codebase in, correct Markdown docs out, in **≤ 4 main-thread turns**. This file is
 self-contained: every brief, template and script you need is below. **Never read any
@@ -40,19 +40,19 @@ EOF
 |---|------|-----------------|
 | R0 | If the prelude printed `PACE: direct`, that `NEXT` line is the whole run. You write the one named doc yourself. No writer, no reviewer, no Gate. A general "document this repo" is `PACE: full`. When the prelude prints `PACE: slow`, follow that `NEXT`. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`. Under SLOW the Gate (section 3.0) is skipped because nobody answers it: use the star set of section 3.1 or the set the user already named, say so in one line, and launch the writers without waiting for a reply. | Launching an agent for one named doc |
 | R1 | **Turn budget ≤ 4 without a Gate, ≤ 5 with one** (cache hit: ≤ 2). Turn = one main-thread message. The Gate question (§3.0) belongs to Turn 2 and the answer starts Turn 3; only the two §5 exceptions may add a turn. `PACE: direct` ignores this table. Under SLOW there is no turn budget. | Adding a turn a batch could absorb |
-| R2 | **One message = all independent calls.** 1 bash + up to 8 Tasks go in ONE message. | Sending calls one at a time |
-| R3 | **Concurrency = 8 subagents max per wave.** More docs → consecutive waves of 8, biggest doc first. Writers start only after the set is known. Reviewers for api-reference, data-model, and configuration, plus one retry, stay within that wave of 8. | 9+ in flight at once, or 1-at-a-time |
+| R2 | **One message = all independent calls.** 1 bash + up to the R3 cap of Tasks go in ONE message. | Sending calls one at a time |
+| R3 | **Wave cap = the LANES line from open (3 on FAST, 4 on SLOW).** More docs → consecutive waves of that cap, biggest doc first. Writers start only after the set is known. Reviewers and one retry stay inside the same cap. The launch message also starts the WATCH sleep open printed. | More agents than the cap, or waiting with no WATCH |
 | R4 | **One bash call per phase.** Chain with `;` `&&` `2>/dev/null`. | Two bash calls in one phase |
 | R5 | **Zero cold-start reads for subagents.** Inline the facts + brief + file list into every Task prompt. Its first tool call hits target code, never a brief or manifest file. | Subagent reading this skill or the manifest |
 | R6 | **No narration.** No "Let me…", no phase summaries, no pasting doc bodies into the main thread. Docs live on disk. The doc table (§0.1) is the one exception. | Any prose between tool calls |
 | R7 | **Reasoning effort: main thread `high`, writers `max`, reviewers `max`.** The two agent files pin `thoughtLevel: max`; say the same effort in every Task prompt. | An effort in a Task prompt that contradicts the agent file |
 | R8 | **Never redo work.** Diff-skip via `<state dir>/state.json` before every wave. | Rewriting an unchanged doc |
 | R9 | **Subagent returns ≤ 5 lines.** Never the doc body. | Long subagent returns |
-| R10 | **Failure budget: 1 retry per doc, bundled into the next wave (still within its 8 slots, R3).** Never a dedicated retry turn, never a third attempt. | Retry loops |
+| R10 | **Failure budget: 1 retry per doc, bundled into the next wave (still within the R3 cap).** Never a dedicated retry turn, never a third attempt. On the second miss, check that doc with the finish bash on the main thread. | Retry loops |
 
 On ZCode, R2's Tasks are `Agent` tool calls with `subagent_type: "z-doc-writer"`/`"z-doc-reviewer"`,
 `run_in_background: true`, and no `model` parameter. The agent file has no model id, so the
-lane uses the session model. Fire all of them in ONE message, one per doc, then end the turn.
+lane uses the session model. Fire all of them in ONE message, one per doc, plus the WATCH sleep, then end the turn.
 
 ### 0.1 Progress table (the one allowed narration)
 
@@ -75,8 +75,8 @@ Statuses: `xong`, `đang chạy`, `đang review`, `chờ`, `cached`, `retry 1`, 
 | Turn | Content (single message) |
 |------|--------------------------|
 | 1 | 1 call: `handoff.py open` (route + cache check + recon + fact pack) |
-| 2 | Gate list (section 3.0) only; it ends the turn. Gate skipped: this is the write wave (1 line of intent + 1 bash + up to 8 writers) |
-| 3 | Gate skipped: the review wave (section 4). Gate ran: the write wave of section 3.3 (1 bash + up to 8 writers) |
+| 2 | Gate list (section 3.0) only; it ends the turn. Gate skipped: this is the write wave (1 line of intent + 1 bash + up to the R3 cap of writers) |
+| 3 | Gate skipped: the review wave (section 4). Gate ran: the write wave of section 3.3 (1 bash + up to the R3 cap of writers) |
 | 4 | 1 bash (mechanical verify + update state) + final summary. Gate ran: the review wave is Turn 4 and finish is Turn 5 |
 
 Skip the review wave unless a doc written this run is `api-reference.md`, `data-model.md` or `configuration.md` (section 4). A cache hit is known only after the Turn 1 call: Turn 2 then reports the `[cached]` list and stops (decision table).
@@ -91,8 +91,8 @@ Skip the review wave unless a doc written this run is `api-reference.md`, `data-
 | User named specific docs | Use exactly those. Confirm in one clause inside Turn 2 |
 | User said nothing specific | Run the Gate (§3.0): adapted numbered list with `[create]`/`[update]` tags, a bare "ok" selects the ★ set. Do not launch writers until the reply |
 | Non-interactive run (nobody to answer), or `PACE: slow` | Use the ★ set (§3.1), state it in one line, skip the Gate |
-| > 8 docs selected | Waves of 8, longest/HIGH first |
-| Repo > 3000 files or monorepo | Turn 1 becomes: 1 bash (root recon) + up to 8 read-only shards, one per package — same message. Shards run as `Explore`, a ZCode built-in. Ask which packages to document inside the Gate message; under SLOW nobody is asked: document the packages the user already named, else every package |
+| > the R3 cap of docs selected | Waves of that cap, longest/HIGH first |
+| Repo > 3000 files or monorepo | Turn 1 becomes: 1 bash (root recon) + up to the R3 cap of read-only shards, one per package — same message. Shards run as `Explore`, a ZCode built-in. Ask which packages to document inside the Gate message; under SLOW nobody is asked: document the packages the user already named, else every package |
 | No git repo | Recon script auto-falls back to a mtime hash; everything else identical |
 | Requirements/spec docs found | Read-only sources. **Never** write into them. Rename any colliding output |
 | Subagents unavailable in this harness | §6 sequential fallback |
@@ -129,7 +129,7 @@ docs already live in `docs/`, else `docs/`.
 
 ---
 
-## 3. TURN 2 — GATE + WRITE WAVE (one message: Gate list or 1 line of intent + 1 bash + ≤ 8 Tasks)
+## 3. TURN 2 — GATE + WRITE WAVE (one message: Gate list or 1 line of intent + 1 bash + ≤ the R3 cap of Tasks)
 
 ### 3.0 Gate — select the docs (Turn 2)
 
@@ -145,7 +145,7 @@ Skip the Gate only when the user already named the docs (map each to its title a
   3. [update] Configuration (configuration.md) — covers: <scope>
 ```
 
-3. Do not launch writers in the Gate message. Speculation spends a full agent wave on docs the user may drop. End the turn after the list. On the reply, run the bash call of §3.3 for the chosen set and launch only those writers, at most 8. Never speculate reviews.
+3. Do not launch writers in the Gate message. Speculation spends a full agent wave on docs the user may drop. End the turn after the list. On the reply, run the bash call of §3.3 for the chosen set and launch only those writers, at most the R3 cap. Never speculate reviews.
 
 ### 3.1 Catalog — include a row only when its condition holds
 
@@ -202,7 +202,7 @@ EOF
 { echo "# Documentation"; echo; echo "_Generated $(date +%Y-%m-%d) from commit <HEAD>._"; echo; echo "## Technical"; for f in <HIGH files>; do echo "- [<title>](./$f)"; done; echo; echo "## Non-technical"; for f in <LOW files>; do echo "- [<title>](./$f)"; done; } > "$D/README.md"
 ```
    `$D/README.md` belongs to this index alone: no writer writes it and it links the overview (`overview.md`).
-3. **≤ 8 writer Tasks**, subagent type `z-doc-writer` (the installed ZCode agent, Appendix A; the built-in `general-purpose` agent if it is missing), one per non-cached doc, **each using this exact template**:
+3. **At most the R3 cap of writer Tasks**, subagent type `z-doc-writer` (the installed ZCode agent, Appendix A; the built-in `general-purpose` agent if it is missing), one per non-cached doc, **each using this exact template**:
 
 ```
 ROLE: Technical writer. Effort: max (pinned by your agent file) — follow the checklist, do not deliberate, no plan step.

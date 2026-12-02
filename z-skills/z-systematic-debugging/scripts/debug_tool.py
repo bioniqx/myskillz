@@ -35,10 +35,11 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 import flash_pin
 import zai_client
+import handoff
 WORKER_AGENT = "z-debug-worker"
 MAXJ = 64  # local CPU jobs (run/probe/experiment)
-MAX_API = 8  # concurrent model/API calls (scan workers, subagent lanes)
-AGENT_LANES = 8  # default agent-lane wave width: the provider's full concurrent-call budget; OC_MAX_LANES overrides, clamped to MAX_API
+MAX_API = 8  # concurrent model/API calls inside this process
+AGENT_LANES = handoff.FAST_AGENT_CAP  # subagent wave when no stamp; OC_MAX_LANES overrides, ceiling SLOW_AGENT_CAP
 BASH = shutil.which("bash") or "/bin/sh"
 try:  # survive `| head`
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -56,9 +57,13 @@ def cpus():
 
 
 def agent_lanes():
-    """Agent-lane wave width: OC_MAX_LANES, default 8, ceiling MAX_API, 0 gives 1, bad value gives 8."""
+    """Subagent wave: OC_MAX_LANES, else the mode cap. 0 gives 1. Ceiling is SLOW_AGENT_CAP, not the API cap."""
     v = os.environ.get("OC_MAX_LANES", "").strip()
-    return max(1, min(MAX_API, int(v))) if v.isdigit() else AGENT_LANES
+    ceiling = handoff.SLOW_AGENT_CAP
+    if v.isdigit():
+        return max(1, min(ceiling, int(v)))
+    cap, _stall = handoff.lane_policy(handoff.read_mode_stamp())
+    return cap
 
 
 def clamp(j, default, cap=MAXJ):

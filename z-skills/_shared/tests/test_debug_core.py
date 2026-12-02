@@ -49,8 +49,10 @@ class DebugToolClampTest(unittest.TestCase):
         self.assertEqual(DT16.MAX_API, 8)
         self.assertEqual(DT16.clamp(999, 8, DT16.MAX_API), 8)
 
-    def test_agent_lane_width_defaults_to_eight_and_caps_at_api_limit(self):
-        for value, want in (("", 8), ("x", 8), ("0", 1), ("3", 3), ("64", 8)):
+    def test_agent_lane_width_follows_the_mode_and_caps_at_four(self):
+        default = DT16.handoff.lane_policy(DT16.handoff.read_mode_stamp())[0]
+        ceiling = DT16.handoff.SLOW_AGENT_CAP
+        for value, want in (("", default), ("x", default), ("0", 1), ("3", 3), ("64", ceiling)):
             with mock.patch.dict(os.environ, {"OC_MAX_LANES": value}):
                 self.assertEqual(DT16.agent_lanes(), want)
 

@@ -3,8 +3,9 @@
 # Contract: read-only (no git index locks), bounded output (<=~55 lines),
 # fast on huge repos, ALWAYS exits 0 — a non-zero exit cancels the skill.
 cap() { head -n "$1" 2>/dev/null; }
-# Concurrent model calls are limited to 8: clamp to 1..8; $2 = value for empty/non-numeric input.
-c8() { case "$1" in ''|*[!0-9]*) echo "${2:-8}" ;; *) if [ "$1" -gt 8 ]; then echo 8; elif [ "$1" -lt 1 ]; then echo 1; else echo "$1"; fi ;; esac; }
+# Subagent lanes. Default 3 (FAST), hard max 4 (SLOW). Empty or non-numeric uses $2.
+# HTTP fan-out inside scripts stays at 8; this clamp is Agent calls only.
+c8() { case "$1" in ''|*[!0-9]*) echo "${2:-3}" ;; *) if [ "$1" -gt 4 ]; then echo 4; elif [ "$1" -lt 1 ]; then echo 1; else echo "$1"; fi ;; esac; }
 export GIT_OPTIONAL_LOCKS=0
 
 skill_dir=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
@@ -23,7 +24,13 @@ elif [ -n "$GEMINI_CLI" ]; then harness=gemini-cli
 elif [ -n "$GITHUB_COPILOT_CLI" ]; then harness=copilot-cli
 fi
 echo "harness: $harness"
-echo "caps: lanes=$(c8 "${OC_MAX_LANES:-8}" 8) (default 8, hard max 8)"
+LANE_DEF=3
+_root=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -n "$_root" ] && [ -f "$_root/.claude/dev-team/mode" ]; then
+  read -r _lmode _ < "$_root/.claude/dev-team/mode" || _lmode=fast
+  [ "$_lmode" = "slow" ] && LANE_DEF=4
+fi
+echo "caps: lanes=$(c8 "${OC_MAX_LANES:-$LANE_DEF}" "$LANE_DEF") (default $LANE_DEF, hard max 4)"
 
 # --- repo ------------------------------------------------------------------
 in_home=no

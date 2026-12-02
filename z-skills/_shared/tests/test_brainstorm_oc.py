@@ -179,11 +179,11 @@ class TestBrainstormContextHarness(ContextCase):
 
 
 class TestBrainstormContextCaps(ContextCase):
-    def test_zcode_caps_default_width_is_8(self):
+    def test_zcode_caps_default_width_is_the_fast_cap(self):
         root = make_skill(os.path.join(self.home, ".zcode", "skills", "z-brainstorming"))
         proc = run_context(root, self.home)
         caps = self.line_starting(proc.stdout, "caps: ")
-        self.assertIn("lanes=8", caps)
+        self.assertIn("lanes=3", caps)
         self.assertNotIn("subagents=", caps)
 
     def test_zcode_caps_honour_oc_max_lanes(self):
@@ -191,14 +191,14 @@ class TestBrainstormContextCaps(ContextCase):
         proc = run_context(root, self.home, {"OC_MAX_LANES": "4"})
         self.assertIn("lanes=4", self.line_starting(proc.stdout, "caps: "))
 
-    def test_zcode_caps_clamp_to_8(self):
+    def test_zcode_caps_clamp_to_4(self):
         root = make_skill(os.path.join(self.home, ".zcode", "skills", "z-brainstorming"))
         proc = run_context(root, self.home, {"OC_MAX_LANES": "64"})
-        self.assertIn("lanes=8", self.line_starting(proc.stdout, "caps: "))
+        self.assertIn("lanes=4", self.line_starting(proc.stdout, "caps: "))
 
     def test_zcode_caps_edge_values(self):
         root = make_skill(os.path.join(self.home, ".zcode", "skills", "z-brainstorming"))
-        for val, want in (("0", "lanes=1"), ("abc", "lanes=8"), ("", "lanes=8"), ("8", "lanes=8")):
+        for val, want in (("0", "lanes=1"), ("abc", "lanes=3"), ("", "lanes=3"), ("8", "lanes=4")):
             proc = run_context(root, self.home, {"OC_MAX_LANES": val})
             self.assertIn(want, self.line_starting(proc.stdout, "caps: "), val)
 
@@ -209,7 +209,7 @@ class TestBrainstormContextCaps(ContextCase):
         root = make_skill(self.plain_root())
         proc = run_context(root, self.home, {"CLAUDECODE": "1"})
         caps = self.line_starting(proc.stdout, "caps: ")
-        self.assertIn("lanes=8", caps)
+        self.assertIn("lanes=3", caps)
         self.assertNotIn("subagents=", caps)
         self.assertNotIn("workflow=", caps)
 
@@ -283,7 +283,7 @@ class ZcodeSurfaceTests(unittest.TestCase):
         r = self.run_context(".zcode/skills/z-brainstorming/scripts")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("harness: zcode", r.stdout)
-        self.assertIn("caps: lanes=8 (default 8, hard max 8)", r.stdout)
+        self.assertIn("caps: lanes=3 (default 3, hard max 4)", r.stdout)
         self.assertNotIn("subagents=", r.stdout)
         self.assertNotIn("workflow=", r.stdout)
 
@@ -291,7 +291,7 @@ class ZcodeSurfaceTests(unittest.TestCase):
         r = self.run_context("opencode/x/.zcode/skills/z-brainstorming/scripts")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("harness: zcode", r.stdout)
-        self.assertIn("caps: lanes=8 (default 8, hard max 8)", r.stdout)
+        self.assertIn("caps: lanes=3 (default 3, hard max 4)", r.stdout)
         self.assertNotIn("harness: opencode", r.stdout)
 
     def test_context_sh_zcode_outranks_when_home_sits_under_opencode_dir(self):
@@ -300,7 +300,7 @@ class ZcodeSurfaceTests(unittest.TestCase):
         r = self.run_context(".zcode/skills/z-brainstorming/scripts")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("harness: zcode", r.stdout)
-        self.assertIn("caps: lanes=8 (default 8, hard max 8)", r.stdout)
+        self.assertIn("caps: lanes=3 (default 3, hard max 4)", r.stdout)
 
     def test_context_sh_zcode_run_is_read_only_bounded_and_exits_zero(self):
         script = self.setup_skill(".zcode/skills/z-brainstorming/scripts")

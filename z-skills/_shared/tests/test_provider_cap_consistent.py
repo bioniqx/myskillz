@@ -1,7 +1,8 @@
 """The shared HTTP fan-out cap is 8 and is vendored per skill (no cross-imports).
 
-z-dev-team's lane window (PROVIDER_CAP) is 15 on purpose: those are subagent
-slots, not extra threads inside zai_client. Do not fold it back into MAX_PARALLEL.
+z-dev-team's lane window (PROVIDER_CAP) is 4 on purpose: those are subagent
+slots, not extra threads inside zai_client. FAST clamps to 3. Do not fold
+PROVIDER_CAP back into MAX_PARALLEL.
 """
 import os
 import re
@@ -35,20 +36,27 @@ class ProviderCapConsistent(unittest.TestCase):
             self.assertIsNotNone(m, "%s: %s not found" % (rel, name))
             self.assertEqual(int(m.group(1)), zai_client.MAX_PARALLEL, "%s: %s" % (rel, name))
 
-    def test_devteam_lane_window_is_15(self):
+    def test_devteam_lane_window_is_the_slow_ceiling(self):
         rel = "z-dev-team/scripts/devteam.py"
         m = re.search(r"^PROVIDER_CAP\s*=\s*(\d+)\b", read(rel), re.M)
         self.assertIsNotNone(m, "PROVIDER_CAP not found")
-        self.assertEqual(int(m.group(1)), 15)
-        tiers = re.search(r'^TIERS = \{"lite": \(3, 15\), "pro": \(6, 15\), "max": \(7, 15\), "api": \(15, 15\)\}', read(rel), re.M)
-        self.assertIsNotNone(tiers, "TIERS no longer match the 15-wide window")
+        self.assertEqual(int(m.group(1)), 4)
+        tiers = re.search(
+            r'^TIERS = \{"lite": \(2, 3\), "pro": \(3, 3\), "max": \(3, 4\), "api": \(4, 4\)\}',
+            read(rel), re.M)
+        self.assertIsNotNone(tiers, "TIERS no longer match the 4-wide window")
+        shared = read("_shared/handoff.py")
+        self.assertRegex(shared, r"(?m)^FAST_AGENT_CAP = 3$")
+        self.assertRegex(shared, r"(?m)^SLOW_AGENT_CAP = 4$")
+        self.assertRegex(shared, r"(?m)^FAST_STALL_MIN = 12$")
+        self.assertRegex(shared, r"(?m)^SLOW_STALL_MIN = 25$")
 
-    def test_context_sh_c8_clamps_to_cap(self):
+    def test_context_sh_c8_clamps_to_agent_ceiling(self):
         rel = "z-brainstorming/scripts/context.sh"
         m = re.search(r"^c8\(\)\s*\{.*$", read(rel), re.M)
         self.assertIsNotNone(m, "c8() not found in " + rel)
-        cap = zai_client.MAX_PARALLEL
-        self.assertRegex(m.group(0), r"-gt %d \]; then echo %d\b" % (cap, cap))
+        self.assertRegex(m.group(0), r"-gt 4 \]; then echo 4\b")
+        self.assertNotIn("-gt %d" % zai_client.MAX_PARALLEL, m.group(0))
 
 
 if __name__ == "__main__":

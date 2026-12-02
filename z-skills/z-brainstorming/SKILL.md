@@ -1,6 +1,6 @@
 ---
 name: z-brainstorming
-description: "Use this before ANY creative work, or when the user says FAST or SLOW (che do FAST, che do chat luong). Creating features, building components, adding functionality, choosing a library or architecture, or modifying behavior. Turns intent into an approved design, or in FAST into a spec, a plan, and a z-dev-team run that codes until done without another question. Preloaded repo context, up to 8 parallel lanes (default 8) across the codebase AND the live web (current docs, releases, best practices), cited evidence, one approval gate before implementation unless FAST or SLOW is on. Routes misrouted requests to the matching z-* sibling skill and borrows sibling agents as lanes. Tuned for the session model, whatever its tier - flash, pro, or Claude. Do NOT use when the design or plan is already settled or the user asks for direct implementation - go straight to z-writing-plans (approved design in hand) or z-dev-team (plan in hand); a trivial one-touch edit needs no design at all."
+description: "Use this before ANY creative work, or when the user says FAST or SLOW (che do FAST, che do chat luong). Creating features, building components, adding functionality, choosing a library or architecture, or modifying behavior. Turns intent into an approved design, or in FAST into a spec, a plan, and a z-dev-team run that codes until done without another question. Preloaded repo context, up to 4 parallel lanes (default 3) across the codebase AND the live web (current docs, releases, best practices), cited evidence, one approval gate before implementation unless FAST or SLOW is on. Routes misrouted requests to the matching z-* sibling skill and borrows sibling agents as lanes. Tuned for the session model, whatever its tier - flash, pro, or Claude. Do NOT use when the design or plan is already settled or the user asks for direct implementation - go straight to z-writing-plans (approved design in hand) or z-dev-team (plan in hand); a trivial one-touch edit needs no design at all."
 when_to_use: "Use for: 'build/add/implement X', 'how should we design or architect X', picking the best current approach, library, framework, or service for something we will build, new projects or subsystems, refactors that change interfaces, 'can we / is it possible' feasibility spikes, and FAST / SLOW / che do FAST / che do chat luong / design and build straight through. Not for: writing a plan from an approved design (z-writing-plans), implementing a settled plan (z-dev-team), or trivial edits with no design choice."
 allowed-tools:
   - Bash(sh *context.sh*)
@@ -164,15 +164,16 @@ table, when a lane needs a shell (explorer and researcher have none).
 2. The main thread does classification, merge, the final message, and
    the `DECISION` render — nothing a lane can do.
 3. Never spawn a lane for what one direct call answers.
-4. Every lane carries a wall-clock deadline: append `Deadline: [~10 min;
-   at it stop, return the partial answer and what is missing]` as the
-   slice line before `Question:`. A lane with no completion notification
-   when its deadline passes is stopped with `TaskStop` (load the deferred
-   tool via ToolSearch if the first call fails) and the round continues
-   without it - fold in what arrived, label the rest unverified,
-   re-dispatch at most once. A background Bash task gets an explicit
-   `timeout` or a bounded poll loop; a stray one is stopped before the
-   design is shown. Never block on a lane indefinitely.
+4. Every lane carries a wall-clock deadline: append `Deadline: [the stall
+   on the LANES line; at it stop, return the partial answer and what is
+   missing]` as the slice line before `Question:`. In the same message
+   start the WATCH sleep open printed. A lane still silent at LANE-WATCH
+   is stopped with `TaskStop` (load the deferred tool via ToolSearch if
+   the first call fails) and the round continues without it - fold in
+   what arrived, label the rest unverified, re-dispatch at most once.
+   A background Bash task gets an explicit `timeout` or a bounded poll
+   loop; a stray one is stopped before the design is shown. Never block
+   on a lane indefinitely.
 
 ## R3 — Decision, not a second effort ladder
 
@@ -231,9 +232,9 @@ line, no question mark) goes through `check.py send --ledger
 ## R7 — Width
 
 One lane per question whose answer you will cite or act on; never pad.
-Concurrent lanes: never above `lanes=` in the caps line Live context
-prints (default 8 — the provider's full concurrent-call budget, hard
-max 8). Over `lanes=` → dispatch the lanes that
+Concurrent lanes: never above the smaller of `lanes=` and the LANES cap
+open printed (default 3, hard max 4). A wider wave hangs on ZCode and
+does not raise accuracy. Over that cap → dispatch the lanes that
 can change the approach set first, then refill in batches as completions arrive. Details: `fanout-playbook.md`
 (read when planning more lanes than `lanes=` or after a fan-out failure).
 
@@ -302,7 +303,7 @@ frontmatter ahead of the slice. Do not reconstruct the rules from memory.
 ```
 Task: [ONE LINE]. Root: [ROOT]. Today: [DATE].
 Slice: [SLICE]. Siblings cover (stay out): [SIBLINGS].
-Deadline: [~10 min; at it, stop and return the partial answer plus what is missing].
+Deadline: [the stall on the LANES line; at it, stop and return the partial answer plus what is missing].
 Question: [ONE precise question]
 ```
 
@@ -312,7 +313,7 @@ Question: [ONE precise question]
 Task: [ONE LINE]. Today: [DATE].
 Our stack and versions: [FROM LIVE CONTEXT].
 Angle: [ANGLE]. Sibling angles (skip): [SIBLINGS].
-Deadline: [~10 min; at it, stop and return the partial answer plus what is missing].
+Deadline: [the stall on the LANES line; at it, stop and return the partial answer plus what is missing].
 Question: [ONE precise question]
 ```
 
@@ -483,8 +484,8 @@ R11 slice. Agents not installed → the built-ins `Explore` (Code) and
 `general-purpose` (Web, drafts), and the prompt gains the agent-file
 body in front of that slice. Launch every
 lane of the round in ONE message (ZCode runs subagents launched together in
-parallel), then end the turn. A lane that may outlive the turn goes out with
-`run_in_background: true`; its completion notification is the wake-up.
+parallel), plus the WATCH sleep, then end the turn. A lane that may outlive the turn goes out with
+`run_in_background: true`; LANE-WATCH is the wake-up when no completion arrives.
 
 ## Visual companion
 

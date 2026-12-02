@@ -74,9 +74,9 @@ Provider + governor (v4):
             the session model: no agent file pins a model id, the Agent tool takes no
             per-dispatch model, and `doctor --fix` installs the
             agents verbatim.
-  governor  AIMD window over the fan-out: default tier api opens the full 15-call window at once
-            (PROVIDER_CAP is 15, so no tier goes above 15); DEVTEAM_GLM_TIER=lite|pro|max trades
-            width for gentler rate limits (starts 3/6/7, ceiling 15); +1 per finished lane; halve on a
+  governor  AIMD window over the fan-out: default tier api opens the mode cap at once
+            (PROVIDER_CAP is 4, the SLOW ceiling; FAST hard_cap is 3). DEVTEAM_GLM_TIER=lite|pro|max trades
+            width for gentler rate limits (starts 2/3/3, ceiling 3 or 4); +1 per finished lane; halve on a
             429/1302/1305/overload signal found in the transcripts; DEVTEAM_PEAK=on opts into halving the
             ceiling during the Z.ai peak (Mon–Fri 14–18 UTC+8). A spawn the runtime refused is re-queued; a
             lane that died on an API error is reported with the warm fix. DEVTEAM_MAX_PARALLEL=N pins;
@@ -115,6 +115,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 import decide
+import handoff
 
 try:
     import fcntl  # POSIX only; Windows runs without the advisory lock
@@ -131,7 +132,7 @@ NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every ba
 LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",
                "status", "finish", "review-pr"}
-PROVIDER_CAP = 15          # dev-team lane window. Not the shared HTTP client cap (zai_client.MAX_PARALLEL stays 8).
+PROVIDER_CAP = 4           # absolute subagent ceiling (SLOW). FAST hard_cap is 3. Not zai_client.MAX_PARALLEL.
 RESERVED_MIN = 2            # always free for the leader / an ad-hoc reviewer
 DEFAULT_REVIEW_BATCH = 8
 DEFAULT_CHECKPOINT_EVERY = 8
@@ -141,7 +142,7 @@ NEVER = 10 ** 9             # "not until the end" for review_batch / checkpoint_
 ENGINE_VERSION = "4.1"
 FAST_NAMES = {0: "off", 1: "lean", 2: "no-red-run", 3: "spot-review", 4: "spike"}  # legacy --fast labels
 PORT_BASE = 4000
-STALL_MINUTES_DEFAULT = 20  # a lane silent this long is reported STALLED? (env DEVTEAM_STALL_MINUTES overrides)
+STALL_MINUTES_DEFAULT = 12  # FAST silence. SLOW is handoff.SLOW_STALL_MIN. Env DEVTEAM_STALL_MINUTES overrides.
 UNCLAIMED_GRACE_S = 120      # inflight with no claim file for this long is reprinted (env DEVTEAM_UNCLAIMED_S; 0 disables)
 
 # --- profiles: four independent dials, so speed is bought one trade at a time ------------------
@@ -177,15 +178,15 @@ PROVIDERS = {
 }
 GLM_HOSTS = ("z.ai", "bigmodel.cn")
 
-# --- concurrency governor (AIMD). The dev-team lane window is PROVIDER_CAP (15). Z.ai rate limits are
+# --- concurrency governor (AIMD). The dev-team lane window is PROVIDER_CAP (4). Z.ai rate limits are
 # tied to the plan tier and move, so the governor still adapts the live window below that cap
 # (and off-peak raises it back). The shared HTTP fan-out in other skills stays at 8.
-# many lanes against that wall = 429/1302 storms, client retries with backoff, stalled lanes. So the engine
-# measures instead of guessing: slow start from a tier-based window, +1 per productive wake-up, halve on a
+# A wide ZCode wave queues and looks hung for hours, so the ceiling is 4, not 15. The engine
+# measures instead of guessing: start at the tier window, +1 per productive wake-up, halve on a
 # throttle signal read from Claude Code's own transcripts. The numbers below are ENGINEERING STARTING
 # POINTS, not Z.ai figures — the governor corrects them within a few wake-ups.
-TIERS = {"lite": (3, 15), "pro": (6, 15), "max": (7, 15), "api": (15, 15)}   # (start, ceiling); ceiling <= PROVIDER_CAP
-DEFAULT_TIER = "api"        # full 15-call width from wave one; lower tiers opt-in via --tier / DEVTEAM_GLM_TIER
+TIERS = {"lite": (2, 3), "pro": (3, 3), "max": (3, 4), "api": (4, 4)}   # (start, ceiling); ceiling <= PROVIDER_CAP
+DEFAULT_TIER = "api"        # SLOW opens 4; FAST hard_cap clamps the live window to 3
 PEAK_FACTOR = 0.5            # Z.ai peak: Mon–Fri 14:00–18:00 UTC+8 (full credit rate, lower concurrency)
 GOV_COOLDOWN_S = 90          # one cut per burst: signals inside the window after a cut are the same burst
 GOV_MIN = 1
@@ -442,8 +443,11 @@ def footprints_overlap(a, b):
 
 
 def hard_cap(st=None):
-    """Concurrent lanes the skill may ever have: PROVIDER_CAP (15)."""
-    return PROVIDER_CAP
+    """Concurrent lanes this run may have: 3 on FAST, 4 on SLOW, never above PROVIDER_CAP."""
+    root = (st or {}).get("root") if isinstance(st, dict) else None
+    mode = mode_stamp(root) if root else ""
+    cap, _stall = handoff.lane_policy("slow" if mode == "slow" else "fast")
+    return min(PROVIDER_CAP, cap)
 
 
 def max_shards(st=None):
@@ -869,7 +873,7 @@ def launch_summary():
 PLAN_TEMPLATE = {
     "request": "One paragraph: the real goal and success conditions.",
     "profile": "balanced | strict | turbo | spike   (default balanced)",
-    "glm": {"tier": "lite | pro | max | api   (optional; default api = full 15-call width; env DEVTEAM_GLM_TIER wins)"},
+    "glm": {"tier": "lite | pro | max | api   (optional; default api = mode cap, 3 FAST or 4 SLOW; env DEVTEAM_GLM_TIER wins)"},
     "integration_branch": "(optional) defaults to the current branch",
     "commands": {
         "build": "npm run build | none",
@@ -1355,10 +1359,14 @@ def finished_lanes(root, st):
     return done, blocked
 
 
-def stall_minutes():
+def stall_minutes(root=None):
     """Minutes of silence after which an in-flight lane is reported STALLED?."""
     raw = os.environ.get("DEVTEAM_STALL_MINUTES", "")
-    return int(raw) if raw.isdigit() and int(raw) > 0 else STALL_MINUTES_DEFAULT
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    mode = mode_stamp(root) if root else ""
+    _cap, stall = handoff.lane_policy("slow" if mode == "slow" else "fast")
+    return stall
 
 
 def stalled_lanes(root, st, now_ts=None):
@@ -1366,7 +1374,7 @@ def stalled_lanes(root, st, now_ts=None):
     research lane: no finished report) and showed no sign of life (dispatch or a recorded event)
     for `stall_minutes()`. A lane with no dispatch time on record is never reported."""
     now_ts = now() if now_ts is None else now_ts
-    limit = stall_minutes() * 60
+    limit = stall_minutes(root) * 60
     found = []
     for sid, s in st["slices"].items():
         if s["status"] != "inflight":
@@ -1386,9 +1394,24 @@ def stalled_lanes(root, st, now_ts=None):
 def stall_lines(root, st, now_ts=None):
     """One printed line per stalled lane, with the exact retry command. Print only: never auto-act."""
     sp = q(st["script"])
-    return [f"STALLED? {sid}: in flight {mins} min with no .done/.blocked marker — if the lane is dead: "
-            f"`python3 {sp} retry {sid}` (printed only, never run for you)"
+    return [f"STALLED? {sid}: in flight {mins} min with no .done/.blocked marker — TaskStop it, then "
+            f"`python3 {sp} retry {sid}` once. A second miss: run that slice's proof on the main "
+            f"thread and do not wait."
             for sid, mins in stalled_lanes(root, st, now_ts)]
+
+
+def print_watch(root, st):
+    """One background sleep per stall window. A silent ZCode lane never notifies, so this sleep is the wake-up."""
+    if not any(s.get("status") == "inflight" for s in (st.get("slices") or {}).values()):
+        return
+    mins = stall_minutes(root)
+    now_ts = now()
+    last = float(st.get("watch_at") or 0)
+    if last and now_ts - last < mins * 60:
+        return
+    st["watch_at"] = now_ts
+    save_state(root, st)
+    out("WATCH: sleep %d && echo LANE-WATCH" % (mins * 60))
 
 
 def unclaimed_grace():
@@ -3792,6 +3815,7 @@ def cmd_next(a):
     print_ready(st)
     out(progress_line(st))
     out(*stall_lines(root, st))
+    print_watch(root, st)
     if gov_line(st):
         out(gov_line(st))
     if do_review:
@@ -3899,7 +3923,7 @@ def cmd_start(a):
     print_dispatch(st, blocks, skipped)
     out(progress_line(st), launch_hint())
     if provider_of(st) == "glm":
-        out("TIP (GLM): the fan-out opens at the full 15-call width (tier api); DEVTEAM_GLM_TIER=lite|pro|max "
+        out("TIP (GLM): the fan-out opens at the mode cap (3 FAST, 4 SLOW, tier api); DEVTEAM_GLM_TIER=lite|pro|max "
             "trades width for gentler rate limits; DEVTEAM_PEAK=on opts into Z.ai's peak-hour halving "
             "(Mon–Fri 14–18 UTC+8) to spare credits.")
 
@@ -4135,7 +4159,7 @@ def cmd_brief_debug(a):
     root = toplevel()
     sd = root / STATE_DIRNAME / "research"
     sd.mkdir(parents=True, exist_ok=True)
-    n_ang = max(1, min(len(DEBUG_ANGLES), a.n))
+    n_ang = max(1, min(len(DEBUG_ANGLES), a.n, hard_cap({"root": root})))
     for i, angle in enumerate(DEBUG_ANGLES[:n_ang], start=1):
         name = f"debug{i}"
         lines = [f"# Investigation {name}", "", "## Symptom / question", a.symptom, ""]
@@ -4164,6 +4188,7 @@ def cmd_brief_debug(a):
             "")
     out(f"Launch all {n_ang} in ONE message and end the turn. First `ROOT CAUSE FOUND` wins: read that report, "
         f"write the fix slice(s) into plan.md (or `add-fix`), and stop the others with TaskStop if they are moot.")
+    out("WATCH: sleep %d && echo LANE-WATCH" % (stall_minutes(root) * 60))
 
 
 def cmd_status(a):
@@ -5274,7 +5299,7 @@ def main(argv=None):
     pr = sp.add_parser("leader-prompt"); pr.add_argument("request", nargs="?"); pr.set_defaults(fn=cmd_leader_prompt)
     pr = sp.add_parser("review-pr"); pr.add_argument("range", nargs="?"); pr.add_argument("--shards", type=int, default=0)
     pr.add_argument("--request"); pr.add_argument("--test"); pr.add_argument("--spot", action="store_true"); pr.set_defaults(fn=cmd_review_pr)
-    pr = sp.add_parser("brief-debug"); pr.add_argument("symptom"); pr.add_argument("-n", type=int, default=4)
+    pr = sp.add_parser("brief-debug"); pr.add_argument("symptom"); pr.add_argument("-n", type=int, default=3)
     pr.add_argument("--context"); pr.set_defaults(fn=cmd_brief_debug)
 
     a = p.parse_args(argv)

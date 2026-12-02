@@ -1,4 +1,4 @@
-# Fan-out Playbook — up to 8 concurrent lanes on GLM (hard max 8)
+# Fan-out Playbook — up to 4 concurrent lanes (default 3, hard max 4)
 
 Read when planning a wave-based fan-out (more than `lanes=` lanes in total), or when a fan-out fails. Goal: the
 whole exploration costs one tool round plus background time that overlaps
@@ -10,7 +10,7 @@ Capacity facts - Width in 10 seconds - Partition — one axis per lane, no overl
 
 ## 0. Capacity facts
 
-- Lane width: `lanes=` in Live context (default 8, hard max 8). Fewer, fuller
+- Lane width: `lanes=` in Live context (default 3, hard max 4). Fewer, fuller
   lanes beat many tiny ones.
 - Subagents: 8 running at once (the provider's concurrent-call limit). The 9th `Agent` call fails
   with "Concurrent subagent limit reached" and tells you not to retry.
@@ -21,7 +21,7 @@ Capacity facts - Width in 10 seconds - Partition — one axis per lane, no overl
   not count toward the cap.
 - Live context prints the caps actually in force. Trust it over this page.
 
-The cap is `OC_MAX_LANES` (1..8, default 8); Live context prints it as `lanes=`. Skill
+The cap is `OC_MAX_LANES` (1..4, default 3); Live context prints it as `lanes=`. Skill
 `allowed-tools` pre-approve only the invoking turn; background lanes
 follow session permission rules, which is why WebSearch/WebFetch belong
 in the settings allow-list.

@@ -27,12 +27,13 @@ if HERE not in sys.path:
 import flash_pin  # vendored by _shared/sync.sh
 import zai_client  # vendored by _shared/sync.sh
 import decide
+import handoff
 SKILL_DIR = os.path.dirname(HERE)
 TOOL = os.path.abspath(__file__)
 MAX_WORKERS = 8           # provider limit: concurrent model calls (threads, writers, reviewers)
-DEFAULT_AGENT_CAP = 8        # unset env: default lane width (equals the provider ceiling MAX_WORKERS = 8)
+DEFAULT_AGENT_CAP = handoff.FAST_AGENT_CAP  # subagent fallback; the api lane stays at MAX_WORKERS
 WRITER_GROUP_MAX = 4      # tasks per writer group (fits the 24-step agent budget)
-DEFAULT_LANE_WIDTH = 8    # writer groups one dispatch message starts (up to MAX_WORKERS)
+DEFAULT_LANE_WIDTH = handoff.FAST_AGENT_CAP  # agent-lane rows per message; ceiling is SLOW_AGENT_CAP
 
 # ---- GLM routing -------------------------------------------------------
 # tier -> (api model id, reasoning effort, agent-lane model id; real ids only, no alias jargon)
@@ -237,18 +238,22 @@ def run_recon(steps) -> dict:
 
 def agent_cap():
     v = os.environ.get("ZCODE_MAX_CONCURRENT_SUBAGENTS", "").strip()
+    ceiling = handoff.SLOW_AGENT_CAP
+    default, _stall = handoff.lane_policy(handoff.read_mode_stamp())
     if v.isdigit() and int(v) > 0:
-        return min(MAX_WORKERS, int(v)), "ZCODE_MAX_CONCURRENT_SUBAGENTS"
-    return DEFAULT_AGENT_CAP, ""
+        return min(ceiling, int(v)), "ZCODE_MAX_CONCURRENT_SUBAGENTS"
+    return default, ""
 
 
 def lane_width():
-    """Writer groups one dispatch message may start: PLAN_LANE_WIDTH; default 8, ceiling 8,
-    0 gives 1, non-numeric or empty gives the default."""
+    """Agent-lane rows one message may start. PLAN_LANE_WIDTH overrides; ceiling is the SLOW cap.
+    0 gives 1. Empty or non-numeric follows the mode (3 FAST, 4 SLOW). The api lane stays at 8."""
     v = os.environ.get("PLAN_LANE_WIDTH", "").strip()
+    ceiling = handoff.SLOW_AGENT_CAP
+    default, _stall = handoff.lane_policy(handoff.read_mode_stamp())
     if v.isdigit():
-        return max(1, min(MAX_WORKERS, int(v)))
-    return DEFAULT_LANE_WIDTH
+        return max(1, min(ceiling, int(v)))
+    return default
 
 
 def writer_group_count(n_tasks, cap):
@@ -1747,7 +1752,7 @@ def cmd_review(a):
         save(os.path.join(work, "work.json"), json.dumps(info, indent=1))
         print("NONE - no risky tasks; skip review and run assemble")
         return 0
-    k = max(1, min(MAX_WORKERS, a.agents or info.get("agents") or DEFAULT_AGENT_CAP))
+    k = max(1, min(handoff.SLOW_AGENT_CAP, a.agents or info.get("agents") or agent_cap()[0]))
     size = a.size or max(1, -(-len(picked) // k))  # default: spread over every free slot
     chunks = [[c for c, _ in picked[i:i + size]] for i in range(0, len(picked), size)]
     while len(chunks) > k:
