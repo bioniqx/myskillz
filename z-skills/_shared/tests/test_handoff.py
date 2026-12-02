@@ -224,7 +224,9 @@ class OpenTests(unittest.TestCase):
         self.assertIn("=== PRELUDE ===", out)
         self.assertIn("skill_dir:", out)
         self.assertIn("MODE fast", out)
-        self.assertIn("Do not launch a lane", out)
+        self.assertIn("Do not launch a design lane", out)
+        self.assertIn("Do not write the eight-heading spec", out)
+        self.assertIn("devteam.py start", out)
         self.assertNotIn("ASK", out)
         self.assertIn("OPEN: stay", out)
         # FAST merges pick, approval and the chain write into open itself.
@@ -304,7 +306,8 @@ class OpenTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertIn("PACE fast", out)
         self.assertNotIn("fact lanes", out)
-        self.assertIn("Do not launch a lane", out)
+        self.assertIn("Do not launch a design lane", out)
+        self.assertIn("Do not call z-writing-plans", out)
         self.assertIn("Do not commit in this step", out)
         chain_dir = os.path.join(root, ".brainstorm", "drafts")
         os.makedirs(chain_dir, exist_ok=True)
@@ -449,8 +452,9 @@ class OpenTests(unittest.TestCase):
         self.assertIn("dispatch every printed batch in one message", nxt)
         self.assertNotIn("Do not dispatch a subagent", nxt)
 
-    def test_fast_next_names_every_heading_the_spec_gate_requires(self):
-        # The FAST spec text lists the gate's headings by hand; it must not drift from check.py.
+    def test_fast_next_skips_the_spec_and_starts_one_slice(self):
+        # The eight-heading spec and z-writing-plans repeat the slice. The
+        # test the engine re-runs is the check that stays.
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -458,16 +462,13 @@ class OpenTests(unittest.TestCase):
             ["open", "--self", "z-brainstorming"],
             "add a login endpoint to the existing api", cwd=root)
         self.assertEqual(rc, 0, err)
-        scripts = os.path.join(HERE, "..", "..", "z-brainstorming", "scripts")
-        sys.path.insert(0, scripts)
-        spec = importlib.util.spec_from_file_location("brainstorm_check_required", os.path.join(scripts, "check.py"))
-        check = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(check)
         nxt = self.binding_next(out)
         self.assertIn("PACE fast", nxt)
-        for heading, _pattern in check.REQUIRED:
-            with self.subTest(heading=heading):
-                self.assertIn(heading, nxt)
+        self.assertIn("Do not write the eight-heading spec", nxt)
+        self.assertIn("Do not call z-writing-plans", nxt)
+        self.assertIn("devteam.py start", nxt)
+        self.assertIn("one behavior", nxt)
+        self.assertIn("engine re-runs them", nxt)
 
     def test_unknown_self_is_usage(self):
         rc, out, _err = self.run_at(["open", "--self", "z-nope"], "hi")

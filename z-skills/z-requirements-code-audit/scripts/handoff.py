@@ -83,6 +83,25 @@ _HOLD = (
     " Do not commit in this step. The last skill commits after its own check."
 )
 
+
+def fast_slice_order(devteam_py):
+    """The FAST build step. The spec and the plan skill do not change the test the engine re-runs."""
+    return (
+        "Do not write the eight-heading spec. Do not call z-writing-plans. "
+        "Do not launch a design lane. A design-only request stops after a "
+        "short answer. A request that asks to build: in this same turn write "
+        ".claude/dev-team/plan.md with one json fence. The fence holds "
+        "request, \"profile\": \"balanced\", commands.test and "
+        "commands.test_file from the repo or none, and slices. One slice for "
+        "one behavior. At most 3 slices, and only when their files do not "
+        "overlap. Each code slice has id, title, files with one source path "
+        "and one test path, criteria as testable lines, and risk. Then run "
+        "python3 %s start .claude/dev-team/plan.md and follow the printed "
+        "LAUNCH and WATCH. Tests stay first, and the engine re-runs them. "
+        "Do not re-run open."
+        % devteam_py
+    )
+
 MAX_CHAIN = 3
 
 FEATURE_RE = re.compile(r"\b(add|build|implement|create|design)\b")
@@ -1129,35 +1148,25 @@ def _prelude(args, text):
                    "then stop. Do not re-run open."
                    ) + _ship("After those tests pass, and not before")
         elif "MODE fast" in mode_out:
+            devteam = os.path.join(
+                _sibling_scripts(scripts, "z-dev-team"), "devteam.py")
+            print("DEVTEAM: python3 %s" % devteam)
+            order = fast_slice_order(devteam)
             if fast_ran:
                 nxt = ("NEXT: PACE fast. ask.py fast already ran above: the "
                        "pick, its approval and chain.json are recorded. "
-                       "Do not read architectural.md or fast.md. Do not "
-                       "launch a lane. Do not ask. Three stops only, one "
-                       "line each: a second dirty-checkout refusal after one "
-                       "stash, agents installed this session, or an "
-                       "irreversible action. Write the design draft (Path "
-                       "line, assumptions, out of scope, no question mark) "
-                       "and run check.py send --ledger "
-                       ".brainstorm/drafts/ledger.json --pick <the pick> "
-                       "until it prints fail=0. Then write the spec with the eight "
-                       "headings check.py spec requires (Architecture, Components, Data flow, Error handling, Testing, Evidence, Assumptions, Out of scope), one or two lines each, and run "
-                       "check.py spec <path>; when it prints fail=0 with "
-                       "HANDOFF lines, follow them in the same turn. A "
-                       "design-only request stops after the spec. "
-                       "Do not re-run open."
-                       ) + _HOLD
+                       "Do not read architectural.md or fast.md. Do not ask. "
+                       "Three stops only, one line each: a second "
+                       "dirty-checkout refusal after one stash, agents "
+                       "installed this session, or an irreversible action. "
+                       ) + order + _HOLD
             else:
-                nxt = ("NEXT: PACE fast. Do not launch a lane. Do not read "
-                       "architectural.md or fast.md. In this message run "
-                       "ask.py fast --ledger .brainstorm/drafts/ledger.json "
-                       "--options .brainstorm/drafts/options.json --request "
-                       "<the request>. On DECISION pick and RESULT approve "
-                       "yes, write the design draft and run check.py send "
-                       "--ledger .brainstorm/drafts/ledger.json --pick <the "
-                       "pick> until fail=0. Then the spec with the eight headings check.py spec requires, and "
-                       "check.py spec <path>. Do not ask. Do not re-run open."
-                       ) + _HOLD
+                nxt = ("NEXT: PACE fast. Do not read architectural.md or "
+                       "fast.md. In this message run ask.py fast --ledger "
+                       ".brainstorm/drafts/ledger.json --options "
+                       ".brainstorm/drafts/options.json --request <the "
+                       "request>. On DECISION pick and RESULT approve yes, "
+                       ) + order + " Do not ask." + _HOLD
         else:
             nxt = ("NEXT: one message: decide.py atoms on this same request, "
                    "plus the fact lanes. Do not re-run open.")

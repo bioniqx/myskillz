@@ -23,24 +23,18 @@ everything else:
 - The harness says the agents were installed this session and cannot load until a new session.
 - The next action would force-push, deploy, rewrite history, migrate production, or delete data.
 
-## 2. Draft, send, short spec
+## 2. One slice, then the engine
 
-Write the design draft (Path line, assumptions, out of scope, no question
-mark) and run `check.py send --ledger .brainstorm/drafts/ledger.json --pick
-<the pick>` until it prints `fail=0`. Do not show it. Then write the spec
-with the eight headings `check.py spec` requires (Architecture, Components,
-Data flow, Error handling, Testing, Evidence, Assumptions, Out of scope), one
-or two lines each, and run `check.py spec <path>`;
-fix every FAIL. Do not run the five-lens review. On `fail=0` with the fast
-chain active, `spec` itself prints the `HANDOFF z-writing-plans` block: run
-its `NEXT-EXTRA` command in the same turn. A design-only request stops after
-the spec.
+Do not write the eight-heading spec. Do not call z-writing-plans. A
+design-only request stops after a short answer. A request that asks to
+build writes `.claude/dev-team/plan.md` in this same turn: one json fence,
+`profile` balanced, `commands.test` and `commands.test_file` from the repo,
+one slice for one behavior, at most 3 slices when their files do not
+overlap. Each code slice names its source file, its test file, and
+testable criteria. Then run the `DEVTEAM:` command as `start` on that
+plan and follow the printed `LAUNCH` and `WATCH` lines.
 
-## 3. Plan, build, finish
-
-z-writing-plans takes the inline path: one write of the plan including
-every task body, then `check`; no `build`. On a clean check it prints
-`HANDOFF z-dev-team` naming the start command; follow it in that same turn.
+## 3. Build, finish
 
 z-dev-team runs `devteam start` (init reads the fast chain) and loops
 `devteam next` until `devteam finish`. The plan is one slice for one

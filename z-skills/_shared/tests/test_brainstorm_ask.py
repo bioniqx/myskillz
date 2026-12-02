@@ -255,7 +255,8 @@ class FastPickTests(unittest.TestCase):
         self.assertTrue(chain["continue"])
         self.assertEqual(json.load(open(self.mode))["mode"], "fast")
         self.assertIn("RESULT approve yes", out)
-        self.assertIn("check.py send", out)
+        self.assertIn("Do not write the eight-heading spec", out)
+        self.assertEqual(chain["next"], ["z-dev-team"])
         self.assertNotIn("check.py approve", out)
 
     def test_an_unattacked_leader_is_still_picked(self):

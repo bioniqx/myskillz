@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 import decide
-from handoff import brainstorm_mode, mode_of, read_mode_stamp
+from handoff import brainstorm_mode, fast_slice_order, mode_of, read_mode_stamp
 
 DEFAULT_TIMEOUT = 900
 
@@ -48,14 +48,14 @@ def _pick_id(line):
     return line.split("=", 1)[1].split()[0]
 
 
-def write_chain(path, pick, source, mode=None):
+def write_chain(path, pick, source, mode=None, nxt=None):
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     body = {
         "continue": True,
         "source": source,
         "pick": pick,
-        "next": ["spec", "z-writing-plans", "z-dev-team"],
+        "next": list(nxt) if nxt else ["spec", "z-writing-plans", "z-dev-team"],
     }
     if mode:
         body["mode"] = mode
@@ -139,7 +139,7 @@ def cmd_fast(a):
               "id A, and re-run fast. Do not launch an attack lane. "
               "Do not ask the user.")
         return 2
-    write_chain(a.chain, pick, "fast", mode="fast")
+    write_chain(a.chain, pick, "fast", mode="fast", nxt=["z-dev-team"])
     _write_mode(a.mode, "fast")
     print("AUTO")
     print("DECISION pick=%s auto=1" % pick)
@@ -147,14 +147,11 @@ def cmd_fast(a):
         print("RISK %s" % risk)
     # The AUTO block always satisfies approve's auto rule; recording it here
     # keeps the gate while removing the separate approve call.
+    devteam = Path(__file__).resolve().parents[2] / "z-dev-team" / "scripts" / "devteam.py"
     print("RESULT approve yes")
-    print("NEXT: the pick is approved and chain.json is written. Write the "
-          "design draft (Path line, assumptions, out of scope, no question "
-          "mark) and run check.py send --ledger %s --pick %s until it prints "
-          "fail=0. Then write the short spec (goal, files, acceptance, out "
-          "of scope), run check.py spec <path>, and on fail=0 follow the "
-          "HANDOFF it prints. Do not read architectural.md. Do not launch "
-          "a lane. Do not ask." % (a.ledger, pick))
+    print("NEXT: the pick is approved and chain.json is written. "
+          + fast_slice_order(devteam)
+          + " Do not read architectural.md. Do not ask.")
     return 0
 
 
