@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validator for awesome-gamedev-agent-skills.
 
-Checks every ``skills/**/SKILL.md`` and ``router/SKILL.md`` against the authoring
+Checks every ``skills/**/SKILL.md`` and ``z-awesome-gamedev-router/SKILL.md`` against the authoring
 standard in ``docs/SKILL-FORMAT.md``:
 
 * valid YAML frontmatter delimited by ``---`` lines;
@@ -63,7 +63,7 @@ def find_skill_files() -> list[Path]:
     skills_dir = REPO_ROOT / "skills"
     if skills_dir.is_dir():
         files.extend(sorted(skills_dir.rglob("SKILL.md")))
-    router = REPO_ROOT / "router" / "SKILL.md"
+    router = REPO_ROOT / "z-awesome-gamedev-router" / "SKILL.md"
     if router.is_file():
         files.append(router)
     return files
@@ -156,7 +156,7 @@ def validate_file(path: Path) -> tuple[list[str], list[str]]:
             errors.append(
                 f"'name' = {name!r} must be lowercase a-z/0-9/hyphens with no leading/trailing hyphen"
             )
-        # router/SKILL.md lives in 'router'; skills live in their own folder
+        # z-awesome-gamedev-router/SKILL.md lives in 'router'; skills live in their own folder
         if name != folder:
             errors.append(f"'name' = {name!r} must equal folder name {folder!r}")
 

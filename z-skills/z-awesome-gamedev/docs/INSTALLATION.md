@@ -18,12 +18,12 @@ the skill's `name`. To install a skill, copy that `<name>/` folder (with its `re
 `scripts/`, `assets/` if present) into the agent's skills directory. Skill names are unique
 across this repository, so installing every skill into one flat directory is safe.
 
-**Install the router too.** The [`router/`](../router) folder is itself a skill (its `SKILL.md`
+**Install the router too.** The [`router/`](../z-awesome-gamedev-router) folder is itself a skill (its `SKILL.md`
 is the dispatcher). Copy it in alongside the others so the agent can route requests:
 `cp -R router <agent-skills-dir>/router`. The bulk-install snippets below copy everything under
 `skills/`; add the router with the extra line shown for Claude Code.
 
-> The examples below use one skill (`godot-tilemap`) and POSIX shell. On Windows PowerShell,
+> The examples below use one skill (`z-awesome-gamedev-godot-tilemap`) and POSIX shell. On Windows PowerShell,
 > replace `cp -R src dest` with `Copy-Item -Recurse src dest` and `mkdir -p` with `mkdir`.
 
 ## Universal installer (any agent)
@@ -42,7 +42,7 @@ npx skills add AbhishekBarali/awesome-gamedev-agent-skills --list
 # target one agent · install globally for all projects · grab a subset
 npx skills add AbhishekBarali/awesome-gamedev-agent-skills -a cursor
 npx skills add AbhishekBarali/awesome-gamedev-agent-skills -g
-npx skills add AbhishekBarali/awesome-gamedev-agent-skills -s godot-tilemap -s platformer
+npx skills add AbhishekBarali/awesome-gamedev-agent-skills -s z-awesome-gamedev-godot-tilemap -s z-awesome-gamedev-platformer
 ```
 
 Companions: `npx skills list` (what's installed), `npx skills update` (pull latest), and
@@ -174,12 +174,12 @@ mkdir -p .windsurf/skills && cp -R skills/godot/godot-tilemap .windsurf/skills/
 mkdir -p .cline/skills && cp -R skills/godot/godot-tilemap .cline/skills/
 ```
 
-Copy `router` into the same directory so the agent can route requests. Each editor surfaces skills
+Copy `z-awesome-gamedev-router` into the same directory so the agent can route requests. Each editor surfaces skills
 by description and via `/skill-name`; the per-agent paths are in
 [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ## Verify after installing
 
 Open your agent and confirm the skill is listed (e.g. `/skills` in Claude Code, Kiro, Codex, or
-Gemini). Then ask a question that should trigger it — for `godot-tilemap`, something like
+Gemini). Then ask a question that should trigger it — for `z-awesome-gamedev-godot-tilemap`, something like
 "set up a tilemap with autotiling in Godot" — and confirm the skill activates.

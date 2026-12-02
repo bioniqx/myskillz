@@ -14,7 +14,7 @@ The skill collection, organized by category:
 | Workflows | [`workflows/`](workflows/) | Setup, asset pipelines, profiling, shipping |
 
 Each skill is a folder with a `SKILL.md`. The folder name must equal the skill's
-`name` frontmatter field. The master router lives in [`../router/`](../router/).
+`name` frontmatter field. The master router lives in [`../z-awesome-gamedev-router/`](../z-awesome-gamedev-router/).
 
 See [`../docs/SKILL-FORMAT.md`](../docs/SKILL-FORMAT.md) for the authoring standard and
 [`../CONTRIBUTING.md`](../CONTRIBUTING.md) for how to add a skill.

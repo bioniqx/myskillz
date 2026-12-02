@@ -20,13 +20,13 @@ license: Apache-2.0
 # Game-dev router (ZCode)
 
 This folder is one ZCode skill. The 66 catalog files under `skills/` are not
-separate skills. Read `router/SKILL.md` and follow its routing table. A rule
+separate skills. Read `z-awesome-gamedev-router/SKILL.md` and follow its routing table. A rule
 in the Mode section below wins when the two disagree.
 
 A catalog file is `skills/<category>/<name>/SKILL.md`. Categories are
 `godot`, `unity`, `unreal`, `web-engines`, `other-engines`, `disciplines`,
-`genres`, and `workflows`. The bare name in the router (`godot-2d-movement`,
-`platformer`) is the `<name>` folder.
+`genres`, and `workflows`. The bare name in the router (`z-awesome-gamedev-godot-2d-movement`,
+`z-awesome-gamedev-platformer`) is the `<name>` folder.
 
 ## Mode
 

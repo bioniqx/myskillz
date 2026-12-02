@@ -48,7 +48,7 @@ A skill is ready to merge when all of the following are true:
 ## Validator
 
 Run the validator before pushing. It checks every `skills/**/SKILL.md` and
-`router/SKILL.md` for frontmatter limits, `name`==folder, file length, and that internal
+`z-awesome-gamedev-router/SKILL.md` for frontmatter limits, `name`==folder, file length, and that internal
 `references/` links resolve:
 
 ```bash
@@ -59,12 +59,12 @@ It exits non-zero and prints a report if anything fails.
 
 ## Updating the router when you add a skill
 
-The [master router](router/SKILL.md) only routes to skills it knows about, so a new skill is
+The [master router](z-awesome-gamedev-router/SKILL.md) only routes to skills it knows about, so a new skill is
 not "done" until the router can reach it. When you add a skill, update the router in the same
 PR:
 
 1. **Routing table.** Add the skill to the matching section of
-   [`router/SKILL.md`](router/SKILL.md) §3 — under its engine in §3a, or as a discipline (§3b),
+   [`z-awesome-gamedev-router/SKILL.md`](z-awesome-gamedev-router/SKILL.md) §3 — under its engine in §3a, or as a discipline (§3b),
    genre (§3c), or workflow (§3d) — and to the exhaustive
    [`router/references/routing-table.md`](router/references/routing-table.md) with its trigger
    words and any engine bindings.
@@ -73,7 +73,7 @@ PR:
    [`router/references/engine-detection.md`](router/references/engine-detection.md).
 3. **Composition (genres).** If it's a genre, list the skills it `composes:` so it links out
    instead of re-teaching primitives.
-4. **Re-validate.** Run the validator (it checks `router/SKILL.md` too) and confirm a sample
+4. **Re-validate.** Run the validator (it checks `z-awesome-gamedev-router/SKILL.md` too) and confirm a sample
    prompt routes to the new skill.
 
 Keep the router lean: it dispatches by `name` + `description`, so a precise description (see

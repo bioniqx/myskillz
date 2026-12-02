@@ -115,7 +115,7 @@ A weak description = a skill that never fires, or fires on the wrong task.
 - **Embed the exact trigger vocabulary a user types:** engine name + version, node/class
   names (`CharacterBody2D`, `MonoBehaviour`, `AnimationTree`), file types (`.tscn`, `.gd`,
   `main.lua`), and genre words.
-- **Be specific and disambiguating.** A `godot-2d-movement` skill must not fire for a 3D FPS;
+- **Be specific and disambiguating.** A `z-awesome-gamedev-godot-2d-movement` skill must not fire for a 3D FPS;
   point to the sibling skill that does.
 - **Third person, no "I"/"we".** No marketing adjectives (`amazing`, `best`, `powerful`,
   `ultimate`).
@@ -267,7 +267,7 @@ Start every new skill from [`../templates/SKILL.template.md`](../templates/SKILL
 python scripts/validate-skills.py
 ```
 
-Pure Python, no dependencies. It validates every `skills/**/SKILL.md` and `router/SKILL.md`
+Pure Python, no dependencies. It validates every `skills/**/SKILL.md` and `z-awesome-gamedev-router/SKILL.md`
 against this standard (frontmatter limits, `name` == folder, < 500 lines, resolved
 `references/` links) and exits non-zero with a precise report on any failure. Fix every
 reported problem before you commit.

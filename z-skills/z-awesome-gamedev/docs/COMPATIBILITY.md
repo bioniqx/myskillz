@@ -38,7 +38,7 @@ npx skills add AbhishekBarali/awesome-gamedev-agent-skills -a cursor -g
 ```
 
 This repo ships a `.claude-plugin/marketplace.json`, which the CLI also reads, so the master
-[`router/`](../router) skill is discovered alongside the catalog under `skills/`. Claude Code users
+[`router/`](../z-awesome-gamedev-router) skill is discovered alongside the catalog under `skills/`. Claude Code users
 can alternatively use the native plugin commands (see [`INSTALLATION.md`](INSTALLATION.md)).
 
 ## Where each agent looks for skills

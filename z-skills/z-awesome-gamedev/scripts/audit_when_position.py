@@ -5,7 +5,7 @@ ZCode-class agents surface only the first ~250 characters of a skill's
 ``description`` on each turn, so the Use-when trigger clause must start
 inside that window or the skill never fires on the words a developer
 types. This script audits every ``skills/**/SKILL.md`` and
-``router/SKILL.md`` and reports descriptions whose first Use-when clause
+``z-awesome-gamedev-router/SKILL.md`` and reports descriptions whose first Use-when clause
 (``Use when ...``, ``Use to ...``, or ``Use for ...`` — the three lead
 forms used in this package) is missing entirely or starts after the
 ~250-character preview window.
@@ -46,7 +46,7 @@ def find_skill_files() -> list[Path]:
     skills_dir = REPO_ROOT / "skills"
     if skills_dir.is_dir():
         files.extend(sorted(skills_dir.rglob("SKILL.md")))
-    router = REPO_ROOT / "router" / "SKILL.md"
+    router = REPO_ROOT / "z-awesome-gamedev-router" / "SKILL.md"
     if router.is_file():
         files.append(router)
     return files
