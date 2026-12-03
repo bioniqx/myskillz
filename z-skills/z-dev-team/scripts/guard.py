@@ -284,7 +284,8 @@ def _is_meta_pat(pat):
     return ".slice" in pat or ".claude/dev-team" in pat
 
 
-DEVTEAM_LANE_SUBS = {"claim", "commit-red", "commit-green", "commit-work", "commit-fast"}
+DEVTEAM_LANE_SUBS = {"claim", "commit-red", "commit-green", "commit-work", "commit-fast",
+                     "done", "blocked"}
 
 _PY_INTERPRETER_RE = re.compile(r"^python[0-9.]*$")
 
@@ -384,7 +385,7 @@ def guard_bash(inp):
     if denied is not None and denied not in DEVTEAM_LANE_SUBS:
         deny(f"`devteam.py {denied}` drives the engine (integrate/finish/reset/next/dispatch and everything "
              "else are the Conductor's); a lane may only run claim / commit-red / commit-green / "
-             "commit-work / commit-fast.")
+             "commit-work / commit-fast / done / blocked.")
     if sub is not None:
         wt0 = find_slice_root(inp.get("cwd") or os.getcwd())
         pinned0 = read_lines(wt0 / ".slice" / "allow") if wt0 else []

@@ -234,6 +234,7 @@ SWALLOW_RE = re.compile(
     r"(\bexcept\b[^\n:]*:\s*\n?\s*(pass|\.\.\.)\s*($|\n|#)|\bcatch\s*(\([^)]*\))?\s*\{\s*(//[^\n]*)?\s*\})", re.M)
 DOC_SUFFIXES = (".md", ".rst", ".txt", ".json", ".yml", ".yaml", ".toml", ".lock", ".csv", ".svg")
 PROOF_TIMEOUT_DEFAULT = 600  # seconds per proof command (env DEVTEAM_PROOF_TIMEOUT overrides)
+PROOF_TIMEOUT_MAX = 7200     # cap for the stored, proof-timeout-adaptive value and the plan field
 EVIDENCE_RE = re.compile(r"^#{1,3}\s*Evidence\b", re.I | re.M)
 
 TEST_DIR_NAMES = {"test", "tests", "__tests__", "spec", "specs", "testing", "e2e", "integration_tests"}
@@ -926,7 +927,9 @@ def extract_plan(path):
             continue
         if isinstance(obj, dict) and "slices" in obj:
             return obj
-    raise DevteamError("no ```json block with a `slices` array found in the plan")
+    hint = (" (a z-writing-plans plan: run python3 devteam.py adopt <plan> first)"
+            if re.search(r"(?m)^###\s+T\d{2,3}\s*:", text) else "")
+    raise DevteamError("no ```json block with a `slices` array found in the plan" + hint)
 
 
 def validate_slice_types(slices):
@@ -1040,6 +1043,195 @@ def validate_plan(plan):
     if tf and "{files}" not in tf:
         warns.append("commands.test_file has no {files} placeholder: every slice will run its tests unscoped")
     return warns
+
+
+# ----------------------------------------------------------------------------- adopt (z-writing-plans)
+
+WP_TASK_HEAD = re.compile(r"^###\s+(T\d{2,3})\s*:\s*(.+?)\s*$")
+WP_CONTRACT_HEAD = re.compile(r"^####\s+(T\d{2,3})\s*[:·—-]\s*(.+?)\s*$")
+WP_FIELD = re.compile(r"^-\s+(Depends|Files)\s*:\s*(.*)$")
+WP_STEP = re.compile(r"^- \[ \] \*\*Step \d+\b")
+WP_STEP_TITLE = re.compile(r"^- \[[ x]\] \*\*Step \d+\s*[:.]?\s*(.*?)\*{0,2}\s*$")
+WP_SECTION_END = re.compile(r"^#{1,2}\s")
+WP_WAVES_CLOSE = "<!-- /WAVES -->"
+WP_TEST_STEP = re.compile(r"(?i)^write\s+(?:the\s+|a\s+|an\s+)?failing\s+tests?\s*[:\-]\s*(.+)$")
+WP_PROCESS_STEP = re.compile(
+    r"(?i)^(?:write\s+(?:the\s+|a\s+|an\s+)?failing\s+tests?\b|run\b|re-?run\b|commit\b|prove\b|verify\b"
+    r"|check\b|re-?vendor\b|stage\b|push\b|stop\b)")
+
+
+def _wp_tick_paths(text):
+    """Backticked tokens that look like repo paths (drops prose spans with spaces or parens)."""
+    out = []
+    for tok in re.findall(r"`([^`\n]+)`", text):
+        tok = re.sub(r":\d+(-\d+)?$", "", tok.strip())
+        if tok and " " not in tok and "(" not in tok:
+            out.append(tok)
+    return out
+
+
+def _wp_criterion(title):
+    """The behaviour a step title names, or None for a process step (write the tests, run them,
+    commit). A test step written `write a failing test: <behaviour>` yields the behaviour."""
+    m = WP_TEST_STEP.match(title)
+    if m:
+        return m.group(1).strip()
+    return None if WP_PROCESS_STEP.match(title) else title
+
+
+def parse_writing_plan(text):
+    """Deterministic map of a z-writing-plans Markdown plan. `### TNN: name` heads (Execution
+    Waves) and `#### TNN: Name` heads (Contracts) share one record per id: `- Depends:` /
+    `**Depends:**` give the ids, `- Files:` lines and `**Files:**` bullets the paths (a bullet's
+    first backticked path; a later one is an annotation), `- [ ] **Step N:` checkboxes the step
+    titles, and everything under the `### ` head down to the next head is `body`."""
+    tasks = {}
+    cur = None
+    in_files = False
+    body = None            # lines of the current `### TNN` task, else None
+    fenced = False
+    for raw in text.splitlines():
+        fence = raw.lstrip().startswith("```")
+        if fence:
+            fenced = not fenced
+        if fenced or fence:          # inside a code block nothing is a head or a field
+            if body is not None:
+                body.append(raw)
+            continue
+        line = raw.strip()
+        tm = WP_TASK_HEAD.match(raw)
+        cm = None if tm else WP_CONTRACT_HEAD.match(raw)
+        if tm or cm:
+            cur = (tm or cm).group(1)
+            t = tasks.setdefault(cur, {"title": "", "deps": [], "files": [], "steps": [], "body": None})
+            if tm:
+                t["title"] = re.sub(r"\s*\[P\]\s*$", "", tm.group(2).strip())
+                body = []
+                t["body"] = body
+            else:
+                body = None
+            in_files = False
+            continue
+        if line in (WP_WAVES_CLOSE, "<!-- TASKS -->") or WP_SECTION_END.match(raw):
+            body = None
+            cur = None               # that section is over: the text after it belongs to no task
+            in_files = False
+            continue
+        if body is not None:
+            body.append(raw)
+        if cur is None:
+            continue
+        t = tasks[cur]
+        if WP_STEP.match(line):
+            m = WP_STEP_TITLE.match(line)
+            if m and len(t["steps"]) < 12:
+                t["steps"].append(m.group(1).strip()[:200])
+            in_files = False
+            continue
+        if line == "**Files:**":
+            in_files = True
+            continue
+        fm = WP_FIELD.match(line)
+        if fm:
+            in_files = False
+            if fm.group(1) == "Depends":
+                t["deps"] += re.findall(r"T\d{2,3}", fm.group(2))
+            else:
+                t["files"] += _wp_tick_paths(fm.group(2))
+            continue
+        dm = re.match(r"^\*\*Depends:\*\*\s*(.*)$", line)
+        if dm:
+            in_files = False
+            t["deps"] += re.findall(r"T\d{2,3}", dm.group(1))
+            continue
+        if in_files:
+            if not line:
+                continue
+            if line.startswith("- ") and not line.startswith("- ["):
+                toks = _wp_tick_paths(line)
+                if toks and ("/" in toks[0] or "." in toks[0]):
+                    t["files"].append(toks[0])
+                continue
+            in_files = False
+    return tasks
+
+
+def cmd_adopt(a):
+    """Turn a z-writing-plans Markdown plan into an engine plan: append the ```json block the
+    engine reads, copy each task's step body to .claude/dev-team/bodies/<id>.md (named in the
+    slice's context, so a lane follows the plan's own tests and code), and write
+    .claude/dev-team/plan.md. Deterministic; nothing is written when the plan is not adoptable."""
+    root = toplevel()
+    text = Path(a.plan).read_text(encoding="utf-8")
+    for b in re.findall(r"```json\s*\n(.*?)\n```", text, flags=re.S):
+        try:
+            obj = json.loads(b)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and "slices" in obj:
+            raise DevteamError(f"{a.plan} already holds a ```json block with slices — nothing to adopt")
+    tasks = parse_writing_plan(text)
+    if not tasks:
+        raise DevteamError(f"no `### TNN: name` task heads found in {a.plan} — nothing to adopt")
+    bare = [tid for tid in sorted(tasks) if not tasks[tid]["steps"]]
+    if bare:
+        raise DevteamError("no `- [ ] **Step N:` checkbox under " + ", ".join(f"`### {tid}`" for tid in bare)
+                           + " — adopt needs every task's body from the Execution Waves section, not only its contract")
+    test = (getattr(a, "test", None) or "").strip() or "none"
+    head = re.search(r"(?m)^#\s+(.+?)\s*$", text)
+    bodies = state_dir(root) / "bodies"
+    slices, process_only = [], []
+    for tid in sorted(tasks):
+        t = tasks[tid]
+        files = list(dict.fromkeys(t["files"]))
+        criteria = [c for c in (_wp_criterion(x) for x in t["steps"]) if c][:6]
+        if not criteria:
+            criteria = t["steps"][:6]      # every step reads as process wording: the conductor sharpens them
+            process_only.append(tid)
+        if any(is_test_path(f) for f in files):
+            kind = "code"
+        elif all(f.lower().endswith(DOC_EXTS) for f in files):
+            kind = "docs"
+        else:
+            kind = "chore"
+        goal = f"Task {tid} of the adopted plan. Follow its body step by step"
+        sl = {"id": tid, "title": t["title"] or tid, "kind": kind,
+              "size": "small" if len(files) <= 6 else "large",
+              "deps": list(dict.fromkeys(t["deps"])), "files": files, "risk": "low",
+              "goal": goal + (": RED takes the tests from its test step, GREEN the rest. "
+                              "Do not re-derive the design." if kind == "code" else ", in one commit."),
+              "criteria": criteria,
+              "context": [f"{bodies / (tid + '.md')}#this task's step-by-step body: its tests and code"]}
+        if kind != "code":
+            # the evidence the engine gives a fix with no test path: the suite, or that the files exist
+            sl["verify"] = (test if test != "none" and kind == "chore"
+                            else "ls -- " + " ".join(shlex.quote(f) for f in files))
+        slices.append(sl)
+    plan = {"request": head.group(1).strip() if head else "adopted plan",
+            "profile": "balanced", "commands": {"test": test}, "slices": slices}
+    for w in validate_plan(plan):   # raises on an invalid plan, before anything is written
+        out("NOTE: " + w)
+    dest = state_dir(root) / "plan.md"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(text.rstrip() + "\n\n```json\n" + json.dumps(plan, indent=1) + "\n```\n",
+                    encoding="utf-8")
+    bodies.mkdir(parents=True, exist_ok=True)
+    for sl in slices:
+        (bodies / (sl["id"] + ".md")).write_text(
+            f"### {sl['id']}: {sl['title']}\n\n" + "\n".join(tasks[sl["id"]]["body"]).strip("\n") + "\n",
+            encoding="utf-8")
+    sp = q(script_path())
+    for sl in slices:
+        out(f"{sl['id']} {sl['kind']} files={len(sl['files'])} deps={','.join(sl['deps']) or '-'} "
+            f"steps={len(tasks[sl['id']]['steps'])} criteria={len(sl['criteria'])}")
+    out(f"BODIES: {bodies} (each lane reads its own task body first)")
+    if process_only:
+        out("NOTE: every step of " + ", ".join(process_only) + " reads as process (run, commit) — sharpen "
+            "their `criteria` in .claude/dev-team/plan.md before `start`.")
+    if test == "none":
+        out("NOTE: commands.test is none — fill in the repo's real test command (as `devteam.py probe` "
+            "prints it) in .claude/dev-team/plan.md before `start`.")
+    out(f"NEXT: python3 {sp} start .claude/dev-team/plan.md")
 
 
 # ----------------------------------------------------------------------------- state ops
@@ -1163,15 +1355,19 @@ PACE_TTL_S = 1800
 
 
 def mode_stamp(root):
-    """First field of <root>/.claude/dev-team/mode: fast, slow, or empty.
+    """fast, slow, or empty for <root>/.claude/dev-team/mode, by the shared handoff rule.
 
     The handoff prelude writes it; under `slow` the engine forces the strict
-    profile and runs the mutant gate after GREEN."""
+    profile and runs the mutant gate after GREEN. A slow stamp expires and
+    binds to the session that wrote it (handoff.stamped_mode); fast stays fast."""
     try:
         parts = (state_dir(Path(root)) / "mode").read_text(encoding="utf-8").split()
     except OSError:
         return ""
-    return parts[0] if parts else ""
+    kind = parts[0] if parts else ""
+    ts = parts[1] if len(parts) > 1 else ""
+    session = parts[2] if len(parts) > 2 else ""
+    return handoff.stamped_mode(kind, ts, session)
 
 
 def _unlink_pace(root):
@@ -1182,13 +1378,14 @@ def _unlink_pace(root):
 
 
 def _chain_mode_fast(root):
-    """True when brainstorming already stamped this run as FAST."""
+    """True when brainstorming already stamped this run as FAST (handoff.chain_is_fresh:
+    a live FAST chain for this session; a chain without a timestamp is never fresh)."""
     path = Path(root) / ".brainstorm" / "drafts" / "chain.json"
     try:
         body = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
-    return body.get("mode") == "fast" and body.get("continue") is True
+    return handoff.chain_is_fresh(body)
 
 
 def read_pace(root):
@@ -1375,13 +1572,131 @@ def stall_minutes(root=None):
     return stall
 
 
-def stalled_lanes(root, st, now_ts=None):
-    """[(slice id, minutes silent)] for in-flight lanes that wrote no `.done`/`.blocked` marker (a
-    research lane: no finished report) and showed no sign of life (dispatch or a recorded event)
-    for `stall_minutes()`. A lane with no dispatch time on record is never reported."""
-    now_ts = now() if now_ts is None else now_ts
-    limit = stall_minutes(root) * 60
-    found = []
+LANE_LOG_TAIL = 2 * 1024 * 1024   # first window read for the last record; doubled until its whole line fits
+LANE_LOG_MAX = 64 * 1024 * 1024   # a last record longer than this is not parsed; only idle time remains
+LANE_DOWN_GRACE_S = 60            # an error record younger than this may still be retried by the harness
+LANE_BUDGET_MIN = 45              # every lane type without its own budget below
+LANE_BUDGETS = {"z-programmer-lite": 30, "z-programmer-strong": 75}
+
+
+def lane_log_path(s):
+    """The lane's own model I/O log: ZCode appends one JSON object per model call of that subagent."""
+    d = os.environ.get("DEVTEAM_ROLLOUT_DIR") or Path.home() / ".zcode" / "cli" / "rollout"
+    return Path(d) / ("model-io-" + s["lane_session"] + ".jsonl")
+
+
+def _last_record(path, size):
+    """The parsed last complete JSON line of a log, or None when it cannot be read.
+
+    The record is parsed, not scanned for a key: in ZCode's error records `error`
+    comes BEFORE `response`, and a real record runs to several MiB, so the window
+    grows until the whole last line fits."""
+    window = LANE_LOG_TAIL
+    while True:
+        start = max(0, size - window)
+        with path.open("rb") as fh:
+            fh.seek(start)
+            tail = fh.read(size - start)
+        cut = tail.rfind(b"\n", 0, len(tail) - 1)     # the line before the final newline
+        if cut >= 0 or start == 0:
+            try:
+                rec = json.loads(tail[cut + 1:-1] if len(tail) > 1 else b"")
+            except ValueError:
+                return None
+            return rec if isinstance(rec, dict) else None
+        if window >= LANE_LOG_MAX:
+            return None
+        window *= 2
+
+
+def lane_activity(root, s):
+    """Liveness of a claimed lane, read from its own model I/O log. None when the lane never
+    recorded a session (a non-zcode lane: callers keep the old stall rule) or the log is gone.
+
+    calls counts every complete log line ever seen (read incrementally from the offset stored on
+    the slice state); ended is true when the file ends with a newline and that last record asked
+    for no more tool calls; error is the message of the error on that same record."""
+    try:                          # the claim is the source of truth: a re-claim may run under another session
+        c = read_claim(root, s.get("id"))
+    except (OSError, ValueError):
+        c = None
+    if c and c.get("session") and c["session"] != s.get("lane_session"):
+        s["lane_session"], s["lane_calls"], s["lane_log_offset"] = c["session"], 0, 0
+    if not s.get("lane_session"):
+        return None
+    path = lane_log_path(s)
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    size = info.st_size
+    off = int(s.get("lane_log_offset") or 0)
+    if off > size:                       # the log was recreated: count from scratch
+        off = 0
+        s["lane_calls"] = 0
+    new = 0                              # complete lines appended since the stored offset
+    last_nl = -1                         # absolute offset of the last newline seen
+    with path.open("rb") as fh:
+        fh.seek(off)
+        pos = off
+        while True:
+            chunk = fh.read(1 << 20)
+            if not chunk:
+                break
+            n = chunk.count(b"\n")
+            new += n
+            if n:
+                last_nl = pos + chunk.rfind(b"\n")
+            pos += len(chunk)
+    if new:
+        s["lane_calls"] = int(s.get("lane_calls") or 0) + new
+        s["lane_log_offset"] = last_nl + 1
+        off = last_nl + 1
+    # the stored offset only ever sits just after a newline, so off == size is exactly
+    # "the file ends with a newline": the last record is complete.
+    ended = off == size and size > 0
+    fin, error = "", ""
+    if ended:
+        rec = _last_record(path, size)
+        resp = rec.get("response") if rec else None
+        fin = resp.get("finishReason") if isinstance(resp, dict) else None
+        err = rec.get("error") if rec else None
+        error = str(err.get("message") or "") if isinstance(err, dict) else ("" if not err else str(err))
+    # a record that asked for no more tool calls ended the turn ("stop", "length", "other")
+    return {"mtime": info.st_mtime, "calls": int(s.get("lane_calls") or 0),
+            "ended": ended and fin not in (None, "", "tool-calls"), "error": error}
+
+
+def lane_budget_min(s):
+    """Turn budget in minutes for one lane. ZCode never enforces the agent files' maxTurns, so the
+    engine measures wall time instead; DEVTEAM_LANE_BUDGET_MIN overrides every budget."""
+    raw = os.environ.get("DEVTEAM_LANE_BUDGET_MIN", "")
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    route = s.get("route") or ""
+    for agent, mins in LANE_BUDGETS.items():
+        if agent in route:
+            return mins
+    return LANE_BUDGET_MIN
+
+
+def overdue_line(s, act, now_ts):
+    """The OVERDUE line for a lane past its time budget, else None. Print only: the Conductor
+    decides (SendMessage wrap-up, or TaskStop + retry)."""
+    if not act:
+        return None
+    elapsed = (now_ts - float(s.get("dispatched") or 0)) / 60
+    budget = lane_budget_min(s)
+    if elapsed < budget:
+        return None
+    sid = s["id"]
+    return (f"OVERDUE {sid}: {act['calls']} model calls in {int(elapsed)} min (budget {budget}m) — "
+            f"SendMessage that agent \"wrap up now: commit what passes and run devteam.py done\", "
+            f"or TaskStop it and `retry {sid}`")
+
+
+def _stall_candidates(root, st):
+    """In-flight lanes without a finish marker (a research lane: without a finished report)."""
     for sid, s in st["slices"].items():
         if s["status"] != "inflight":
             continue
@@ -1391,19 +1706,82 @@ def stalled_lanes(root, st, now_ts=None):
             rp = state_dir(root) / "research" / f"{sid}.md"
             if rp.exists() and report_finished(rp):
                 continue
-        since = max([s.get("dispatched") or 0] + [h.get("t") or 0 for h in s.get("history") or []])
+        yield sid, s
+
+
+def _lane_check(root, s, now_ts, limit):
+    """(kind, minutes, act) for one in-flight lane without a marker. kind: 'down' (the turn ended
+    on an API error), 'idle' (the turn ended without a marker, inside the stall window), 'stalled'
+    (the classic no-log rule, or a turn that ended without a marker once the log idled past the
+    window), 'midturn' (the log idled three stall windows while the turn still runs - a long Bash
+    step writes no model records, so this is only a safety net), or None when nothing applies.
+    act is the lane's lane_activity(), None when no log is available."""
+    since = max([s.get("dispatched") or 0] + [h.get("t") or 0 for h in s.get("history") or []])
+    act = lane_activity(root, s)
+    if act is None:
         if since and now_ts - since >= limit:
-            found.append((sid, (now_ts - since) // 60))
+            return "stalled", (now_ts - since) // 60, None
+        return None, 0, None
+    idle = max(0, int(now_ts - act["mtime"]))
+    if act["error"]:
+        # the harness retries a failed call itself for a while: only an error nothing followed is down
+        return ("down", 0, act) if idle >= LANE_DOWN_GRACE_S else (None, 0, act)
+    if act["ended"]:
+        if idle >= limit:
+            return "stalled", ((now_ts - since) // 60 if since else idle // 60), act
+        return "idle", idle // 60, act
+    if idle >= 3 * limit:
+        return "midturn", idle // 60, act
+    return None, 0, act
+
+
+def stalled_lanes(root, st, now_ts=None):
+    """[(slice id, minutes silent)] for in-flight lanes worth a STALLED? line: no `.done`/`.blocked`
+    marker (a research lane: no finished report) and, when the lane's own model I/O log is
+    readable, no model activity for the stall window after its turn ended - or for three stall
+    windows while its turn still runs. With no log at all (non-zcode, or the log is gone) the old
+    rule holds: no sign of life (dispatch or a recorded event) for `stall_minutes()`. A lane with
+    no dispatch time on record is never reported without a log; a lane whose turn ended on an API
+    error is never stalled here (stall_lines prints LANE DOWN for it)."""
+    now_ts = now() if now_ts is None else now_ts
+    limit = stall_minutes(root) * 60
+    found = []
+    for sid, s in _stall_candidates(root, st):
+        kind, mins, _act = _lane_check(root, s, now_ts, limit)
+        if kind in ("stalled", "midturn"):
+            found.append((sid, mins))
     return found
 
 
 def stall_lines(root, st, now_ts=None):
-    """One printed line per stalled lane, with the exact retry command. Print only: never auto-act."""
+    """One printed line per lane that looks stalled, idle, over its turn budget, or down, with the
+    exact command. Print only: never auto-act."""
     sp = q(st["script"])
-    return [f"STALLED? {sid}: in flight {mins} min with no .done/.blocked marker — TaskStop it, then "
-            f"`python3 {sp} retry {sid}` once. A second miss: run that slice's proof on the main "
-            f"thread and do not wait."
-            for sid, mins in stalled_lanes(root, st, now_ts)]
+    now_ts = now() if now_ts is None else now_ts
+    limit = stall_minutes(root) * 60
+    lines = []
+    for sid, s in _stall_candidates(root, st):
+        kind, mins, act = _lane_check(root, s, now_ts, limit)
+        if kind == "stalled":
+            lines.append(f"STALLED? {sid}: in flight {mins} min with no .done/.blocked marker — TaskStop it, then "
+                         f"`python3 {sp} retry {sid}` once. A second miss: run that slice's proof on the main "
+                         f"thread and do not wait.")
+        elif kind == "midturn":
+            lines.append(f"STALLED? {sid}: no model activity for {mins} min mid-turn — TaskStop it, then "
+                         f"`python3 {sp} retry {sid}` once.")
+        elif kind == "idle":
+            lines.append(f"LANE IDLE {sid}: its turn ended {mins} min ago with no marker (waiting on a "
+                         f"background task, blocked, or forgot devteam.py done)")
+        elif kind == "down":
+            if "task stopped" in act["error"].lower():      # the Conductor TaskStopped it (or the harness did)
+                lines.append(f"LANE STOPPED {sid}: the agent was stopped — `python3 {sp} retry {sid}`, or "
+                             "SendMessage that agent \"continue\" to resume it")
+            else:
+                lines.append(f"LANE DOWN {sid}: {act['error'][:160]} — SendMessage that agent \"continue\"")
+        overdue = overdue_line(s, act, now_ts)
+        if overdue:
+            lines.append(overdue)
+    return lines
 
 
 def note_poll(st):
@@ -1771,6 +2149,9 @@ def cmd_init(a):
         "provider": provider, "gov": new_gov(provider, tier), "engine": ENGINE_VERSION,
         "out_of_scope": "",
     }
+    pt = plan.get("proof_timeout")   # a heavy suite wants a higher starting proof timeout
+    if isinstance(pt, int) and not isinstance(pt, bool) and 60 <= pt <= PROOF_TIMEOUT_MAX:
+        st["proof_timeout_s"] = pt
     try:
         raw_plan = Path(a.plan).read_text(encoding="utf-8")
     except OSError:
@@ -2126,6 +2507,44 @@ def briefing_text(st, s, mode):
     return "\n".join(lines)
 
 
+def lane_worktree_path(root, sid):
+    return Path(root) / ".claude" / "worktrees" / str(sid)
+
+
+def ensure_worktree_exclude(root):
+    """List `.claude/worktrees/` in the repo's LOCAL exclude (git-path info/exclude), once."""
+    p = Path(git(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], root))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    line = ".claude/worktrees/"
+    cur = p.read_text() if p.exists() else ""
+    if line in cur.splitlines():
+        return
+    with p.open("a", encoding="utf-8") as f:
+        if cur and not cur.endswith("\n"):
+            f.write("\n")
+        f.write(line + "\n")
+
+
+def create_lane_worktree(root, sid, base):
+    """Create the lane's worktree + branch BEFORE the Agent call (ZCode only: the Agent tool has
+    no isolation parameter, so without this the lane starts in the integration checkout). Returns
+    (path, branch, None), or (None, None, [lines]) with the first stderr line and the exact git
+    command for the conductor — dispatch then keeps the old behaviour (lane runs unisolated)."""
+    wt = lane_worktree_path(root, sid)
+    branch = f"devteam/{sid}"
+    if wt.exists():
+        remove_worktree(root, wt)          # a leftover worktree: reuse the path
+    ensure_worktree_exclude(root)
+    args = ["git", "worktree", "add", "-q", str(wt), "-B", branch, str(base)]
+    r = sh(args, cwd=root, check=False)
+    if r.returncode != 0:
+        got = (r.stderr or r.stdout).strip()
+        first = got.splitlines()[0] if got else f"exit {r.returncode}"
+        return None, None, [f"WORKTREE ERROR {sid}: {first}",
+                            f"the conductor may create it by hand: {' '.join(args)}"]
+    return wt, branch, None
+
+
 def do_dispatch(root, st, ids, force=False):
     """Mark slices in flight, write briefings, return the Agent-call blocks. Shared by
     `dispatch` and `next` so one wake-up needs one engine call."""
@@ -2155,13 +2574,22 @@ def do_dispatch(root, st, ids, force=False):
         mode = code_mode(st, s, fast)
         base = s["red_sha"] if mode == "green" else git(["rev-parse", "HEAD"], root)
         s.update({"status": "inflight", "mode": mode, "attempt": s["attempt"] + 1, "base_sha": base,
-                  "worktree": None, "branch": None, "dispatched": now(), "rejected": None, "reject_n": 0,
+                  "worktree": None, "branch": None,
+                  "lane_session": None, "lane_calls": 0, "lane_log_offset": 0,   # a dispatch is a new lane
+                  "dispatched": now(), "rejected": None, "reject_n": 0,
                   "no_tests": mode in ("fast", "research")
                   or slice_kind(s) in ("chore", "docs", "refactor", "perf")})
         cf = claim_file(root, sid)
         if cf.exists():
             cf.unlink()
         clear_markers(root, sid)
+        if is_zcode() and mode != "research":
+            # the lane's worktree must exist before the prompt is printed: the claim line cds into it
+            wt, branch, err = create_lane_worktree(root, sid, base)
+            if err is None:
+                s["worktree"], s["branch"] = str(wt), branch
+            else:
+                out(*err)
         if mode != "research":
             s["route"] = dispatch_route(st, s, mode)   # the Agent line itself
         else:
@@ -2273,8 +2701,17 @@ def context_paths(s):
 
 
 def claim_prompt(st, s, sid):
-    """The launch prompt: claim, plus the context paths so the first turn can Read them in parallel."""
-    prompt = f"python3 {q(st['script'])} claim {sid}"
+    """The launch prompt: claim, plus the context paths so the first turn can Read them in parallel.
+    A lane with an engine-made worktree starts there (the Agent tool has no isolation parameter);
+    the LAST STEP sentence is how a lane finishes on a harness whose subagents run no Stop hook."""
+    script = q(st["script"])
+    wt = s.get("worktree")
+    if wt:
+        wq = q(wt)
+        prompt = (f"cd {wq} && python3 {script} claim {sid} "
+                  f"Every Bash command starts with `cd {wq} &&`; never edit the integration checkout.")
+    else:
+        prompt = f"python3 {script} claim {sid}"
     if s.get("quick"):
         prompt += " QUICK: footprint only. Finish the report."
     elif s.get("fast_lane"):
@@ -2282,6 +2719,8 @@ def claim_prompt(st, s, sid):
     paths = context_paths(s)
     if paths:
         prompt += " CONTEXT: " + " ".join(paths)
+    prompt += (f" LAST STEP: after your final commit run \"python3 {script} done {sid}\" and stop; "
+               f"if you cannot finish, run \"python3 {script} blocked {sid} --question '<one line>'\" instead.")
     return prompt
 
 
@@ -2444,9 +2883,43 @@ def proof_enabled(st):
     return pol(st, "gate") != "deferred"
 
 
-def proof_timeout():
+def proof_timeout(st=None):
+    """Seconds per proof command. DEVTEAM_PROOF_TIMEOUT wins; else the run's stored
+    proof_timeout_s, which init seeds from the plan's top-level proof_timeout and every timed-out
+    engine proof doubles (see _proof_timeout_note)."""
     raw = os.environ.get("DEVTEAM_PROOF_TIMEOUT", "")
-    return int(raw) if raw.isdigit() and int(raw) > 0 else PROOF_TIMEOUT_DEFAULT
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    if st is not None:
+        return int(st.setdefault("proof_timeout_s", PROOF_TIMEOUT_DEFAULT))
+    return PROOF_TIMEOUT_DEFAULT
+
+
+def _proof_timeout_note(st, proofs):
+    """One NOTE when an engine-side proof hit its timeout: double the stored value (cap
+    PROOF_TIMEOUT_MAX) so a suite slower than ZCode's own Bash cap is not skipped on every
+    wake-up. A pinned DEVTEAM_PROOF_TIMEOUT is the human's winner, so a pinned run never adapts.
+    Returns the line to print, or None when nothing changed."""
+    if os.environ.get("DEVTEAM_PROOF_TIMEOUT", "").isdigit():
+        return None
+    for sid, p in (proofs or {}).items():
+        texts = list(p.get("skipped") or [])
+        m = p.get("mutant")
+        if m and m.get("reason"):
+            texts.append(m["reason"])
+        for text in texts:
+            hit = re.search(r"timed out after (\d+)s", str(text))
+            if not hit:
+                continue
+            stored = int(st.get("proof_timeout_s") or PROOF_TIMEOUT_DEFAULT)
+            new = min(stored * 2, PROOF_TIMEOUT_MAX)
+            if new <= stored:
+                return None
+            st["proof_timeout_s"] = new
+            return (f"NOTE: proof timed out after {hit.group(1)}s; this run's proof timeout is now "
+                    f"{new}s (a suite slower than ZCode's 600s Bash cap wants next {sid} run in "
+                    f"the background)")
+    return None
 
 
 def fill_files(cmd, files):
@@ -2595,7 +3068,7 @@ def mutant_one(root, st, sid, pc):
         cmd = next((c for label, c in entries if label == "tests"), "")
         if not cmd:
             return {"verdict": "skip", "reason": "no test command pinned in the plan"}
-        return run_mutant_gate(frozen, cmd, td, proof_timeout(),
+        return run_mutant_gate(frozen, cmd, td, proof_timeout(st),
                                isolation_prefix(s.get("isolation")))
     finally:
         if ok:
@@ -2789,8 +3262,8 @@ def hold_for_attack(root, st, s, sid, tip):
     if _attack_cmd_allowed(acmd, st.get("commands") or {}, rel):
         cmd = acmd
     parent_sha = s.get("base_sha") or tip
-    parent_rc, _ = run_at_commit(root, st, sid + "-parent", parent_sha, cmd, proof_timeout(), [(rel, body)])
-    slice_rc, _ = run_at_commit(root, st, sid + "-slice", tip, cmd, proof_timeout(), [(rel, body)])
+    parent_rc, _ = run_at_commit(root, st, sid + "-parent", parent_sha, cmd, proof_timeout(st), [(rel, body)])
+    slice_rc, _ = run_at_commit(root, st, sid + "-slice", tip, cmd, proof_timeout(st), [(rel, body)])
     ran = parent_rc is not None and slice_rc is not None
     kind = classify_attack(parent_rc or 0, slice_rc or 0, _attack_quotes_atom(text), ran, body_empty=False)
     if kind in ("PIN", "DISCARD"):
@@ -2809,7 +3282,7 @@ def proof_one(root, st, sid, pc):
     base = claim.get("base") or s["base_sha"]
     if pc["tip"] == base or not Path(wt).exists():
         return None
-    mode, timeout = s["mode"], proof_timeout()
+    mode, timeout = s["mode"], proof_timeout(st)
     pfx = isolation_prefix(s.get("isolation"))
     globs = st.get("test_globs") or []
     c = st["commands"]
@@ -2902,7 +3375,7 @@ def parent_literal_rc(root, st, sid, pc):
     if not rcmd:
         return None
     try:
-        rc, _tail = run_at_commit(root, st, sid + "-parent", base, rcmd, proof_timeout(), overlay)
+        rc, _tail = run_at_commit(root, st, sid + "-parent", base, rcmd, proof_timeout(st), overlay)
     except DevteamError:
         return None
     return rc
@@ -2978,6 +3451,9 @@ def proof_all(root, st, ids, prechecks):
             got = {"ran": [], "skipped": [], "fail": None}
             proofs[sid] = got
         got["parent_rc"] = rc
+    note = _proof_timeout_note(st, proofs)   # a skipped timeout must not repeat every wake-up
+    if note:
+        out(note)
     return proofs
 
 
@@ -4686,6 +5162,12 @@ def cmd_claim(a):
         frozen = frozen_files_of(s["red_sha"], top, st.get("test_globs") or [])
         (sd / "red_files").write_text("\n".join(frozen) + "\n")
     record = {"id": a.id, "worktree": str(top), "branch": branch, "base": base, "claimed": now(), "attempt": s["attempt"]}
+    if is_zcode():
+        sess = handoff.session_id()
+        if sess:
+            # state.json is conductor-owned (a lane writing it races `next`), so the session rides
+            # the claim record; lane_activity copies it onto s["lane_session"] at the next wake.
+            record["session"] = sess
     warn = ""
     try:
         write_atomic(claim_file(root, a.id), json.dumps(record))
@@ -4699,6 +5181,48 @@ def cmd_claim(a):
         f"Commit helpers: python3 {q(st['script'])} commit-red \"<title>\" | commit-green \"<title>\"",
         *( [warn] if warn else [] ),
         "", brief)
+
+
+def _finish_marker(kind, a, note):
+    """Lane-side finish marker: `<root>/.claude/dev-team/slices/<id>.done|.blocked`, the same
+    record the guard Stop gate writes (on harnesses whose subagent sessions run no hooks, this
+    command is the only way `next` can see a finished lane). Runs INSIDE the slice worktree.
+    `done` is refused while the lane still owes work - a dirty tree, or no commit on the branch:
+    the lane is alive here and can fix it, which it cannot once it has stopped."""
+    top, root = worktree_ctx()
+    if top.resolve() == root.resolve():
+        raise DevteamError(f"you are in the integration checkout, not a slice worktree — run `{kind}` "
+                           "inside your slice worktree, after your final commit")
+    st = load_state(root)
+    s = slice_state(st, a.id)   # a typo'd id must fail here, not write a marker `next` never reads
+    if kind == "done":
+        if git(["status", "--porcelain", "--untracked-files=no"], top):
+            raise DevteamError("uncommitted changes in this worktree — commit them first "
+                               "(commit-green / commit-work), then run `done` again")
+        claim = read_claim(root, a.id) or {}
+        base = claim.get("base") or s.get("base_sha") or git(["rev-parse", "HEAD"], root)
+        if git(["rev-parse", "HEAD"], top) == base:
+            raise DevteamError(f"HEAD is still the base commit {str(base)[:9]} — nothing is committed; "
+                               "finish the slice, commit it, then run `done` again")
+    d = state_dir(root) / "slices"
+    d.mkdir(parents=True, exist_ok=True)
+    branch = git(["rev-parse", "--abbrev-ref", "HEAD"], top)
+    try:   # mirror write_marker: a stale opposite marker must not survive a fresh verdict
+        (d / f"{a.id}.{'blocked' if kind == 'done' else 'done'}").unlink()
+    except OSError:
+        pass
+    (d / f"{a.id}.{kind}").write_text(json.dumps(
+        {"t": time.time(), "worktree": str(Path.cwd().resolve()), "branch": branch, "note": note}))
+    out(f"{a.id}: marked {kind}" + (f" ({note[:80]})" if note else "")
+        + " — the Conductor's `next` picks it up")
+
+
+def cmd_done(a):
+    _finish_marker("done", a, (a.note or "").strip())
+
+
+def cmd_blocked(a):
+    _finish_marker("blocked", a, (a.question or "").strip())
 
 
 def cmd_bind(a):
@@ -5329,6 +5853,7 @@ def main(argv=None):
     sp = p.add_subparsers(dest="cmd", required=True)
 
     sp.add_parser("plan-template").set_defaults(fn=cmd_plan_template)
+    pr = sp.add_parser("adopt"); pr.add_argument("plan"); pr.add_argument("--test"); pr.set_defaults(fn=cmd_adopt)
     def fast_flags(parser):
         parser.add_argument("--profile", choices=sorted(POLICY),
                             help="strict | balanced (default) | turbo | spike — see --help header")
@@ -5365,6 +5890,8 @@ def main(argv=None):
     pr = sp.add_parser("doctor"); pr.add_argument("--fix", action="store_true"); pr.add_argument("--harness", choices=["zcode"])
     pr.set_defaults(fn=cmd_doctor)
     pr = sp.add_parser("claim"); pr.add_argument("id"); pr.add_argument("--force", action="store_true"); pr.set_defaults(fn=cmd_claim)
+    pr = sp.add_parser("done"); pr.add_argument("id"); pr.add_argument("--note"); pr.set_defaults(fn=cmd_done)
+    pr = sp.add_parser("blocked"); pr.add_argument("id"); pr.add_argument("--question", required=True); pr.set_defaults(fn=cmd_blocked)
     pr = sp.add_parser("bind"); pr.add_argument("id"); pr.add_argument("worktree"); pr.set_defaults(fn=cmd_bind)
     pr = sp.add_parser("commit-red"); pr.add_argument("title"); pr.add_argument("--force", action="store_true"); pr.set_defaults(fn=cmd_commit_red)
     pr = sp.add_parser("commit-green"); pr.add_argument("title"); pr.add_argument("--force", action="store_true"); pr.set_defaults(fn=cmd_commit_green)
@@ -5462,171 +5989,89 @@ def _is_guard_cmd(cmd):
             and parts[1].replace("\\", "/").endswith("/guard.py"))
 
 
-def _installed_guard(cmd):
-    """True when the command runs the copy under ~/.zcode/skills."""
-    if not _is_guard_cmd(cmd):
-        return False
-    skills = os.path.realpath(os.path.expanduser("~/.zcode/skills"))
-    path = os.path.realpath(cmd.split()[1])
-    try:
-        return os.path.commonpath([path, skills]) == skills
-    except ValueError:
-        return False
+def _zcode_remove_hooks(cfg_path):
+    """Drop the engine's dead guard.py hook entries from the user-level zcode config.
 
-
-def _choose_guard(current, hook_cmd):
-    """One command per matcher. The installed skill wins over a repo checkout."""
-    if _installed_guard(hook_cmd):
-        return hook_cmd
-    if current and _installed_guard(current):
-        return current
-    return hook_cmd
-
-
-def _zcode_add_hooks(cfg, hook_cmd):
-    """Add the dev-team hook entries to a parsed user config dict (in place).
-
-    Entries live under ``hooks.events.<Event>`` — the shape the zcode binary
-    parses (its config schema nests the event lists inside an ``events``
-    object, and its reader walks ``hooks.events?.<Event>``). Legacy unwrapped
-    ``hooks.<Event>`` keys from older renders are migrated in and removed.
-    Two `guard.py zcode` commands on the same matcher collapse to one. The
-    copy under ~/.zcode/skills is kept when either side points there.
+    ZCode runs NO hooks inside subagent sessions, so every `guard.py zcode`
+    entry older doctors merged into the config never fires (the engine needs
+    `command` + separate `args[]`; a bare command string never spawns). Under
+    ``hooks.events.<Event>`` and the legacy unwrapped ``hooks.<Event>`` keys,
+    guard hook objects are removed, matcher entries they emptied are dropped,
+    and every other hook plus ``hooks.enabled`` survives. Returns how many
+    hook commands were removed; the file is rewritten in place only when that
+    count is non-zero.
     """
-    hooks = cfg.get("hooks")
-    if not isinstance(hooks, dict):
-        hooks = {}
-        cfg["hooks"] = hooks
-    hooks["enabled"] = True
-    events = hooks.get("events")
-    if not isinstance(events, dict):
-        events = {}
-        hooks["events"] = events
-
-    def ensure(event, entry):
-        entries = events.get(event)
-        if not isinstance(entries, list):
-            entries = []
-            events[event] = entries
-        matcher = entry.get("matcher")
-        chosen = entry["hooks"][0]["command"]
-        others_at = None
-        kept = []
-        for cur in list(entries):
-            if not isinstance(cur, dict) or cur.get("matcher") != matcher:
-                kept.append(cur)
-                continue
-            others = []
-            for h in cur.get("hooks") or []:
-                if isinstance(h, dict) and h.get("type") == "process" and _is_guard_cmd(h.get("command")):
-                    chosen = _choose_guard(h.get("command"), chosen)
-                    continue
-                others.append(h)
-            if others and others_at is None:
-                others_at = len(kept)
-                cur = dict(cur)
-                cur["hooks"] = others
-                kept.append(cur)
-        guard = {"type": "process", "command": chosen}
-        if others_at is None:
-            fresh = {"hooks": [guard]}
-            if matcher is not None:
-                fresh["matcher"] = matcher
-            kept.append(fresh)
-        else:
-            kept[others_at]["hooks"] = list(kept[others_at]["hooks"]) + [guard]
-        events[event] = kept
-
-    def process_entry(matcher=None):
-        entry = {"hooks": [{"type": "process", "command": hook_cmd}]}
-        if matcher is not None:
-            entry["matcher"] = matcher
-        return entry
-
-    for event in ("PreToolUse", "Stop"):
-        legacy = hooks.pop(event, None)
-        if isinstance(legacy, list):
-            for entry in legacy:
-                if isinstance(entry, dict):
-                    ensure(event, entry)
-    ensure("PreToolUse", process_entry("Write|Edit"))
-    ensure("PreToolUse", process_entry("Bash"))
-    ensure("Stop", process_entry())
-
-
-def _zcode_has_entry(entries, matcher, hook_cmd):
-    for cur in entries:
-        if not isinstance(cur, dict) or cur.get("matcher") != matcher:
-            continue
-        for h in cur.get("hooks") or []:
-            if not isinstance(h, dict) or h.get("type") != "process":
-                continue
-            cmd = h.get("command")
-            if cmd == hook_cmd or (_is_guard_cmd(cmd) and _is_guard_cmd(hook_cmd)):
-                return True
-    return False
-
-
-def _zcode_hooks_present(cfg_path, hook_cmd):
-    """True when the enabled user config already carries all three hook entries."""
     if not os.path.exists(cfg_path):
-        return False
+        return 0
     try:
-        with open(cfg_path, encoding="utf-8") as fh:
-            cfg = json.load(fh)
-    except ValueError:
-        return False
-    if not isinstance(cfg, dict):
-        return False
-    hooks = cfg.get("hooks")
-    if not isinstance(hooks, dict) or not hooks.get("enabled"):
-        return False
-    events = hooks.get("events")
-    if not isinstance(events, dict):
-        return False
-    for event, matcher in (("PreToolUse", "Write|Edit"), ("PreToolUse", "Bash"), ("Stop", None)):
-        entries = events.get(event)
-        if not isinstance(entries, list) or not _zcode_has_entry(entries, matcher, hook_cmd):
-            return False
-    return True
-
-
-def _zcode_merge_hooks(cfg_path, hook_cmd):
-    """Key-preserving merge of the hook entries into the user-level zcode config.
-
-    Existing user keys survive; a changed file is rewritten in place (no
-    backup copy is kept), and an identical merge is a no-op.
-    """
-    old_text = None
-    cfg = {}
-    if os.path.exists(cfg_path):
         with open(cfg_path, encoding="utf-8") as fh:
             old_text = fh.read()
-        try:
-            cfg = json.loads(old_text)
-        except ValueError:
-            cfg = {}
+        cfg = json.loads(old_text)
+    except (OSError, ValueError):
+        return 0
     if not isinstance(cfg, dict):
-        cfg = {}
-    _zcode_add_hooks(cfg, hook_cmd)
-    new_text = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
-    if old_text == new_text:
-        return False
+        return 0
+    hooks = cfg.get("hooks")
+    if not isinstance(hooks, dict):
+        return 0
+    count = 0
+
+    def strip(entries):
+        nonlocal count
+        kept = []
+        for cur in entries:
+            if not isinstance(cur, dict):
+                kept.append(cur)
+                continue
+            inner = cur.get("hooks")
+            if isinstance(inner, list):
+                live = [h for h in inner
+                        if not (isinstance(h, dict) and _is_guard_cmd(h.get("command")))]
+                count += len(inner) - len(live)
+                if live:
+                    cur = dict(cur)
+                    cur["hooks"] = live
+                    kept.append(cur)
+                elif len(live) != len(inner):
+                    pass              # every hook in the matcher was ours: drop the emptied entry
+                else:
+                    kept.append(cur)
+            elif _is_guard_cmd(cur.get("command")):
+                count += 1            # a bare hook object, not wrapped in a matcher
+            else:
+                kept.append(cur)
+        return kept
+
+    events = hooks.get("events")
+    if isinstance(events, dict):
+        for ev in events:
+            if isinstance(events[ev], list):
+                events[ev] = strip(events[ev])
+    for ev in list(hooks):            # legacy unwrapped event keys from older renders
+        if ev in ("enabled", "events") or not isinstance(hooks[ev], list):
+            continue
+        hooks[ev] = strip(hooks[ev])
+    if not count:
+        return 0
+    try:                      # the user's own config file: keep the pre-edit copy next to it
+        shutil.copy2(cfg_path, cfg_path + ".devteam-bak")
+    except OSError:
+        pass
     os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
     with open(cfg_path, "w", encoding="utf-8") as fh:
-        fh.write(new_text)
-    return True
+        fh.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    return count
 
 
 def doctor_zcode(a, root):
-    """Check and install the six `zcode` agents plus the user-level hook config.
+    """Check and install the six `zcode` agents; strip the engine's dead hook entries.
 
     CLI: `doctor --harness zcode [--fix]` (routed from `cmd_doctor`/`cmd_start`).
     Agents are copied from the skill's `agents/` files. A model: line is
     stripped so the lane follows the session model. thoughtLevel and maxTurns
-    stay. The PreToolUse (`Write|Edit`, `Bash`)
-    and Stop hooks merge into `~/.zcode/cli/config.json`
-    (`hooks.enabled: true`, `type: process`, absolute `guard.py` path).
+    stay. No hooks are installed: ZCode runs no hooks inside subagent
+    sessions, so on --fix the doctor instead removes the dead `guard.py
+    zcode` entries older doctors merged into `~/.zcode/cli/config.json`.
     Nothing is written under the project root (`root` exists only for
     signature parity with the other conductor commands).
     """
@@ -5656,32 +6101,12 @@ def doctor_zcode(a, root):
             _zcode_write(path, want)
             print("installed %s" % name)
     cfg_path = os.path.join(home, ".zcode", "cli", "config.json")
-    hook_cmd = "python3 " + os.path.join(scripts, "guard.py") + " zcode"
+    print("hooks: not used on zcode (subagent sessions run no hooks; lanes finish with devteam.py done)")
     if fix:
-        # always refresh on --fix: a config that drifted (a user key added by
-        # hand, a file rewritten another way) is normalized again here,
-        # key-preserving, overwritten in place; the merge itself is a no-op
-        # once the rendered text already matches the file exactly
-        if _zcode_merge_hooks(cfg_path, hook_cmd):
-            print("hooks: merged PreToolUse (Write|Edit, Bash) and Stop into %s" % cfg_path)
-        else:
-            print("hooks: PreToolUse (Write|Edit, Bash) and Stop already configured in %s" % cfg_path)
-    elif _zcode_hooks_present(cfg_path, hook_cmd):
-        print("hooks: PreToolUse (Write|Edit, Bash) and Stop configured in %s" % cfg_path)
-    else:
-        print("MISSING: hooks not configured in %s" % cfg_path)
-        missing.append("hooks")
-    print("hooks: disable by setting hooks.enabled=false in %s" % cfg_path)
-    # smoke-check the in-process guard bridge: a foreign-role PreToolUse event
-    # must answer like the hook itself - by exiting, never by raising
-    try:
-        from guard import guard_zcode    # the sibling scripts dir is on sys.path here
-        guard_zcode({"hook_event_name": "PreToolUse", "tool_name": "Read",
-                     "tool_input": {}, "agent_type": "z-outside"})
-    except SystemExit:
-        print("guard: zcode bridge answered a foreign-role event")
-    except Exception as exc:
-        print("WARN: guard bridge raised on a foreign-role event: %s" % exc)
+        removed = _zcode_remove_hooks(cfg_path)
+        if removed:
+            print("hooks: removed %d dead guard.py hook entries from %s (previous copy: %s.devteam-bak)"
+                  % (removed, cfg_path, cfg_path))
     if missing:
         if fix:
             print("DOCTOR fixed: %d problem(s)" % len(missing))
@@ -5689,7 +6114,7 @@ def doctor_zcode(a, root):
             print("DOCTOR found: %d problem(s)" % len(missing))
             print("run `doctor --harness zcode --fix`")
     else:
-        print("DOCTOR: all ZCode agents and hooks installed")
+        print("DOCTOR: all ZCode agents installed")
     return 0
 
 

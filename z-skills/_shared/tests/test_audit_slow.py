@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from argparse import Namespace
 
@@ -15,6 +16,22 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 import audit  # noqa: E402
+
+
+def _session_id():
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _stamp_line(kind="slow"):
+    """A fresh-format mode stamp, as handoff.write_mode_stamp writes it."""
+    session = _session_id()
+    if session:
+        return "%s %d %s\n" % (kind, int(time.time()), session)
+    return "%s %d\n" % (kind, int(time.time()))
 
 
 def _repo():
@@ -47,7 +64,7 @@ class SlowAuditTestBase(unittest.TestCase):
         os.makedirs(os.path.join(self.repo, ".claude", "dev-team"))
         with io.open(os.path.join(self.repo, ".claude", "dev-team", "mode"), "w",
                      encoding="utf-8") as fh:
-            fh.write("slow 123\n")
+            fh.write(_stamp_line())
         with io.open(os.path.join(self.out, "config.json"), "w", encoding="utf-8") as fh:
             fh.write(json.dumps({"repo_root": self.repo, "lane": "api", "tier": "std"}))
 

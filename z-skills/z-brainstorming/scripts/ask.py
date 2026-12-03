@@ -2,7 +2,8 @@
 """Wait for a brainstorming answer, or start FAST or SLOW and continue the chain.
 
 `mode` classifies FAST vs SLOW through handoff.mode_of and never asks: a
-request that names neither mode is FAST. `fast` writes chain.json with mode
+request that directs neither mode keeps the stored stamp, and a stored SLOW
+expires with its session. `fast` writes chain.json with mode
 fast and picks the scored leader even when decide would ask or stop.
 `chain` without --pick is the SLOW form: nobody approves, so the engine names
 the pick (a narrow margin chains its leader), writes chain.json with the
@@ -19,6 +20,7 @@ import time
 from pathlib import Path
 
 import decide
+import handoff
 from handoff import brainstorm_mode, fast_slice_order, mode_of, read_mode_stamp
 
 DEFAULT_TIMEOUT = 900
@@ -59,27 +61,46 @@ def write_chain(path, pick, source, mode=None, nxt=None):
     }
     if mode:
         body["mode"] = mode
+        body["ts"] = int(time.time())
+        session = handoff.session_id()
+        if session:
+            body["session"] = session
     dest.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
 
 
 def _read_mode(path):
+    """fast, slow, or empty; a stale or foreign SLOW stamp is dropped."""
     try:
-        kind = json.loads(Path(path).read_text(encoding="utf-8") or "{}").get("mode")
+        body = json.loads(Path(path).read_text(encoding="utf-8") or "{}")
     except (OSError, json.JSONDecodeError):
         return ""
-    return kind if kind in ("fast", "slow", "normal") else ""
+    if not isinstance(body, dict):
+        return ""
+    kind = body.get("mode")
+    if kind not in ("fast", "slow", "normal"):
+        return ""
+    session = body.get("session") or ""
+    mode = handoff.stamped_mode(kind, body.get("ts"), session)
+    if kind == "slow" and mode != "slow":
+        handoff.LAST_IGNORED_STAMP = handoff.stamp_drop_note(
+            kind, body.get("ts"), session)
+    return mode
 
 
 def _write_mode(path, kind):
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps({"mode": kind}) + "\n", encoding="utf-8")
+    body = {"mode": kind, "ts": int(time.time()), "session": handoff.session_id()}
+    dest.write_text(json.dumps(body) + "\n", encoding="utf-8")
 
 
 def cmd_mode(a):
     text = sys.stdin.read()
     kind = mode_of(text, _read_mode(a.file) or read_mode_stamp())
     _write_mode(a.file, kind)
+    note, handoff.LAST_IGNORED_STAMP = handoff.LAST_IGNORED_STAMP, ""
+    if note and kind != "slow":   # a stamp that another live SLOW stamp replaced was not lost
+        print("NOTE: %s" % note)
     print("MODE %s" % kind)
     if kind == "fast":
         print("NEXT: follow the PACE fast NEXT. Do not ask which mode.")

@@ -30,8 +30,10 @@ A catalog file is `skills/<category>/<name>/SKILL.md`. Categories are
 
 ## Mode
 
-The default is FAST. SLOW starts only when the user says SLOW, slow mode,
-che do slow, che do chat luong, quality mode, or uu tien chat luong. A later
+The default is FAST. SLOW starts only on a directive: SLOW, slow mode,
+che do slow, che do chat luong, quality mode, or uu tien chat luong at the
+head of its sentence or after an imperative (dung, chay, chuyen sang). A
+question or complaint that merely mentions SLOW keeps FAST. A later
 FAST, or a refusal of SLOW, returns to FAST. Do not ask which mode.
 
 ### FAST

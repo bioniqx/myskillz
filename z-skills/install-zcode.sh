@@ -16,7 +16,9 @@
 # Agent files carry thoughtLevel and maxTurns, and no model id, so a lane follows
 # the ZCode session model. Install strips a leftover model: line. It does not
 # touch ~/.zcode/cli/config.json.
-# z-dev-team's guard hooks are opt-in afterwards:
+# z-dev-team installs no hooks on ZCode (subagent sessions there run none). To
+# drop the dead guard.py hook entries an older doctor wrote into
+# ~/.zcode/cli/config.json, run once:
 #   python3 <skills>/z-dev-team/scripts/devteam.py doctor --harness zcode --fix
 #
 # A manifest at <home>/.zcode/z-skills-manifest.txt lists the agents and commands

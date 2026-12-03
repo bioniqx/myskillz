@@ -7,11 +7,41 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HANDOFF = os.path.join(HERE, "..", "handoff.py")
 CHECK_SPEC = os.path.join(HERE, "..", "..", "z-idea-to-spec", "scripts", "check_spec.py")
+
+SESSION_VARS = ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")
+
+
+def session_id():
+    for name in SESSION_VARS:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def stamp_text(kind):
+    """A fresh-format stamp the way handoff.write_mode_stamp writes it."""
+    session = session_id()
+    if session:
+        return "%s %d %s\n" % (kind, int(time.time()), session)
+    return "%s %d\n" % (kind, int(time.time()))
+
+
+def fresh_chain(**extra):
+    """A fresh-format chain.json body, bound to this test session."""
+    body = {"continue": True, "mode": "fast", "ts": int(time.time())}
+    session = session_id()
+    if session:
+        body["session"] = session
+    body.update(extra)
+    return body
 
 
 def run(args, stdin=""):
@@ -312,7 +342,7 @@ class OpenTests(unittest.TestCase):
         chain_dir = os.path.join(root, ".brainstorm", "drafts")
         os.makedirs(chain_dir, exist_ok=True)
         with open(os.path.join(chain_dir, "chain.json"), "w", encoding="utf-8") as fh:
-            fh.write('{"continue": true, "mode": "fast"}\n')
+            json.dump(fresh_chain(), fh)
         rc, out, err = self.run_at(
             ["open", "--self", "z-dev-team"],
             "build the settings page", cwd=root)
@@ -412,6 +442,26 @@ class OpenTests(unittest.TestCase):
         self.assertIn("one line and stop", out)
         self.assertNotIn("write the summary", out)
         self.assertNotIn("Part 1", out)
+
+    def test_a_stale_slow_stamp_is_dropped_with_a_note(self):
+        # 2026-12-01: a plain request must not inherit an old-format SLOW
+        # stamp; the drop is said out loud, never silent.
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        state = os.path.join(root, ".claude", "dev-team")
+        os.makedirs(state)
+        with open(os.path.join(state, "mode"), "w", encoding="utf-8") as fh:
+            fh.write("slow %d\n" % (int(time.time()) - 2 * 86400))
+        rc, out, err = self.run_at(
+            ["open", "--self", "z-dev-team"],
+            "fix the failing test in login", cwd=root)
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("NOTE: a SLOW stamp", out)
+        self.assertIn("was not carried over", out)
+        self.assertIn("PACE: fast", out)
+        with open(os.path.join(state, "mode"), encoding="utf-8") as fh:
+            self.assertTrue(fh.readline().startswith("fast "))
 
     def test_audit_existing_dir_does_not_say_write_the_checklist(self):
         root = tempfile.mkdtemp()
@@ -530,7 +580,7 @@ class SlowModeTests(unittest.TestCase):
         root = self.git_root()
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-brainstorming"],
-            "SLOW add a login endpoint to the existing api")
+            "SLOW. Add a login endpoint to the existing api")
         self.assertEqual(rc, 0, err)
         self.assertIn("MODE slow", out)
         self.assertIn("PACE: slow", out)
@@ -547,7 +597,7 @@ class SlowModeTests(unittest.TestCase):
         root = self.git_root()
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-dev-team"],
-            "SLOW fix the billing bug across the repo")
+            "SLOW. Fix the billing bug across the repo")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("route-first rule", self.binding_next(out))
@@ -557,7 +607,7 @@ class SlowModeTests(unittest.TestCase):
         root = self.git_root()
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-dev-team"],
-            "SLOW fix the typo in src/app.py")
+            "SLOW. Fix the typo in src/app.py")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("Width direct", self.binding_next(out))
@@ -571,7 +621,7 @@ class SlowModeTests(unittest.TestCase):
             fh.write("The button must save the form.\n")
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-writing-plans", "--spec", spec],
-            "SLOW write the implementation plan for the spec")
+            "SLOW. Write the implementation plan for the spec")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("build", self.binding_next(out))
@@ -587,7 +637,7 @@ class SlowModeTests(unittest.TestCase):
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-requirements-code-audit",
                    "--spec", spec],
-            "SLOW audit the code against the spec")
+            "SLOW. Audit the code against the spec")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("second judge", self.binding_next(out))
@@ -598,7 +648,7 @@ class SlowModeTests(unittest.TestCase):
         root = self.git_root()
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-systematic-debugging"],
-            "SLOW the login tests fail with a traceback")
+            "SLOW. The login tests fail with a traceback")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("stress.sh -n 200", self.binding_next(out))
@@ -611,7 +661,7 @@ class SlowModeTests(unittest.TestCase):
         env["DOCGEN_STATE_DIR"] = os.path.join(root, "state")
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-doc-generator"],
-            "SLOW document this repo", env=env)
+            "SLOW. Document this repo", env=env)
         self.assertEqual(rc, 0, err)
         self.assertIn("HEAD:", out)
         self.assertIn("hello.py", out)
@@ -627,7 +677,7 @@ class SlowModeTests(unittest.TestCase):
             fh.write("\n\ndef sub(a, b):\n    return a - b\n")
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-git-diff-summary"],
-            "SLOW summarize the branch")
+            "SLOW. Summarize the branch")
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("claims.py", self.binding_next(out))
@@ -647,7 +697,7 @@ class SlowModeTests(unittest.TestCase):
         env = dict(os.environ, GLM_GDS_NO_FETCH="1", GLM_GDS_READ_MAX="1000")
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-git-diff-summary"],
-            "SLOW summarize the branch", env=env)
+            "SLOW. Summarize the branch", env=env)
         self.assertEqual(rc, 0, err)
         self.assertIn("MODE=FAN_OUT", out)
         self.assert_slow(root, out, err)
@@ -657,11 +707,11 @@ class SlowModeTests(unittest.TestCase):
         root = self.git_root()
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-dev-team"],
-            "SLOW fix the billing bug across the repo")
+            "SLOW. Fix the billing bug across the repo")
         self.assertEqual(rc, 0, err)
         rc, out, err = self.run_at(
             root, ["open", "--self", "z-dev-team"],
-            "FAST fix the billing bug across the repo")
+            "FAST. Fix the billing bug across the repo")
         self.assertEqual(rc, 0, err)
         self.assertIn("PACE: fast", out)
         self.assertIn("ceiling 10 turns", self.binding_next(out))
@@ -676,12 +726,12 @@ class SlowModeTests(unittest.TestCase):
         # 2026-11-27: a SLOW run ends with its summary table under .done-slow,
         # so each skill's own last step carries the slow-done ending.
         cases = (
-            ("z-brainstorming", [], "SLOW add a login endpoint to the existing api"),
-            ("z-brainstorming", [], "SLOW fix the typo in src/app.py"),
-            ("z-dev-team", [], "SLOW fix the billing bug across the repo"),
-            ("z-dev-team", [], "SLOW fix the typo in src/app.py"),
-            ("z-systematic-debugging", [], "SLOW the login tests fail with a traceback"),
-            ("z-doc-generator", [], "SLOW document this repo"),
+            ("z-brainstorming", [], "SLOW. Add a login endpoint to the existing api"),
+            ("z-brainstorming", [], "SLOW. Fix the typo in src/app.py"),
+            ("z-dev-team", [], "SLOW. Fix the billing bug across the repo"),
+            ("z-dev-team", [], "SLOW. Fix the typo in src/app.py"),
+            ("z-systematic-debugging", [], "SLOW. The login tests fail with a traceback"),
+            ("z-doc-generator", [], "SLOW. Document this repo"),
         )
         for skill, extra, text in cases:
             with self.subTest(skill=skill, text=text):
@@ -725,8 +775,23 @@ class BrainstormModeTests(unittest.TestCase):
         self.assertEqual(self.mode(), "fast")
 
     def test_the_repo_stamp_is_read_when_mode_json_is_absent(self):
-        self.chdir_repo((".claude/dev-team/mode", "slow 1795679871\n"))
-        self.assertEqual(self.mode(), "slow")
+        with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "s1"}):
+            self.chdir_repo(
+                (".claude/dev-team/mode", "slow %d s1\n" % int(time.time())))
+            self.assertEqual(self.mode(), "slow")
+
+    def test_a_stale_or_foreign_slow_stamp_is_dropped(self):
+        # A SLOW stamp without a session, next to a harness that has one, is
+        # old format; a two-day-old stamp is stale. Neither carries over.
+        stripped = {k: v for k, v in os.environ.items() if k not in SESSION_VARS}
+        with mock.patch.dict(os.environ, stripped, clear=True):
+            self.chdir_repo(
+                (".claude/dev-team/mode",
+                 "slow %d\n" % (int(time.time()) - 2 * 86400)))
+            self.assertEqual(self.mode(), "")
+        with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "s1"}):
+            self.chdir_repo((".claude/dev-team/mode", "slow %d s2\n" % int(time.time())))
+            self.assertEqual(self.mode(), "")
 
     def test_a_stored_normal_is_empty(self):
         self.chdir_repo((".brainstorm/drafts/mode.json", '{"mode": "normal"}\n'))

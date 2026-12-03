@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,13 +32,32 @@ SPEC_TEXT = "\n".join([
 _BEHAVIOR = SPEC_TEXT.splitlines().index("## Behavior") + 1
 RANGE = "L%d-L%d" % (_BEHAVIOR + 1, _BEHAVIOR + 2)
 
+def _session_id():
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _stamp_line(kind="slow"):
+    """A fresh-format mode stamp, as handoff.write_mode_stamp writes it."""
+    session = _session_id()
+    if session:
+        return "%s %d %s\n" % (kind, int(time.time()), session)
+    return "%s %d\n" % (kind, int(time.time()))
+
+
 CHAIN_FAST = {
     "continue": True,
     "source": "fast",
     "pick": "A",
     "mode": "fast",
     "next": ["spec", "z-writing-plans", "z-dev-team"],
+    "ts": int(time.time()),
 }
+if _session_id():
+    CHAIN_FAST["session"] = _session_id()
 
 
 def plan_text():
@@ -91,7 +111,7 @@ class CheckFastChain(unittest.TestCase):
             path = os.path.join(root, ".claude", "dev-team", "mode")
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:
-                fh.write("slow 123\n")
+                fh.write(_stamp_line())
         return root
 
     def check(self, root):
@@ -107,7 +127,9 @@ class CheckFastChain(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("OK plan:", out)
         self.assertIn("HANDOFF z-dev-team", out)
-        self.assertIn("devteam.py start %s" % self.plan, out)
+        # plan_tool's NEXT-EXTRA names the adopt-then-start order.
+        self.assertIn("devteam.py adopt %s" % self.plan, out)
+        self.assertIn("devteam.py start .claude/dev-team/plan.md", out)
         self.assertIn("NEXT-EXTRA: FAST chain: skip z-dev-team's open.", out)
         self.assertIn("RESULT next action=handoff name=z-dev-team", out)
         self.assertLess(out.index("OK plan:"), out.index("HANDOFF z-dev-team"))

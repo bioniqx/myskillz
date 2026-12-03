@@ -1,3 +1,17 @@
+# 10.17 (from 10.16) — 2026-12-03: SLOW is a directive bound to its session
+
+A session turns SLOW only when the user asks for it: the mode phrase alone
+in its sentence (`SLOW mode.`), an imperative lead-in (`Dung SLOW mode cho
+phan refactor`, `use FAST`), or a correction right before it (`but actually
+FAST`). A question, a complaint or a rule statement that merely mentions
+SLOW keeps FAST. The mode stamp carries the session id and the time: a
+SLOW stamp holds for six hours, only in the session that wrote it, and
+never crosses into another session. A dropped stamp is said out loud
+(`NOTE: a SLOW stamp from another session was not carried over; say SLOW
+mode to resume SLOW`) instead of switching modes silently. The FAST chain
+stamp carries the session id too and lives one day. `ask.py mode` prints
+the same NOTE.
+
 # 10.16 (from 10.15) — 2026-11-27: SLOW is fully automatic
 
 Under SLOW nobody is asked: SLOW is fully automatic. The engine's pick is

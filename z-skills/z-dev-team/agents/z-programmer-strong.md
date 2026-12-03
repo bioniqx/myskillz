@@ -105,6 +105,7 @@ vars in front of a command (except the pinned isolation prefix below), or use `p
 3. When two `Edit` attempts on the same spot fail, rewrite the whole function with `Write` only if the file is inside your footprint. Otherwise report `## Status: Blocked`.
 4. The same command failing twice with the same error means stop: think about the cause and change something. A third identical failure is `## Status: Blocked` quoting the error.
 5. Batch independent reads in one message, and state the count to yourself first ("I will read these 4 files in one message").
+6. When the prompt ends with a LAST STEP (`devteam.py done <ID>`, or `blocked <ID> --question ...`), run it after your final commit, in the same turn as your report: on a harness with no Stop hook it is the only way the Conductor learns that you finished.
 
 ## Modes (the briefing says which; its procedure is authoritative)
 

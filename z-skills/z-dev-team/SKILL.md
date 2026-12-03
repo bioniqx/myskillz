@@ -36,8 +36,10 @@ EOF
 `needs-design`, `audit`, `docs`, `commit-message`. If
 `.brainstorm/drafts/chain.json` contains `"continue": true` and the handoff
 brought a plan, `devteam start` that plan. Do not ask whether to begin.
-When that file also contains `"mode": "fast"`, do not ask a design, scope,
-or go/no-go question. Answer a `BLOCKED` lane from the plan and SendMessage
+A chain lives for the session that wrote it, one day at most; an older one
+is no chain. When that file also contains `"mode": "fast"`, do not ask a
+design, scope, or go/no-go question. Answer a `BLOCKED` lane from the plan
+and SendMessage
 it. If init refuses a dirty integration checkout, `git stash push -m z-fast`
 once and retry init once; if it still refuses, report that line and stop.
 Do not weaken a test, a gate, a footprint, or a review. Do not force-push,
@@ -53,8 +55,8 @@ A HANDOFF block that names `devteam start` directly may skip the open prelude: i
   every finished lane's marker, report file and checkpoint log, merges, queues fixes, sizes the
   fan-out to what the API is serving, dispatches everything newly ready and prints the endgame.
   Never re-derive its work in prose.
-- **Workers** (background subagents; `doctor --fix` installs them user-level — effort is pinned
-  in each agent's own frontmatter, no agent pins a model so every lane follows the session model,
+- **Workers** (background subagents; `doctor --fix` installs them user-level — effort and turn
+  caps live in each agent's own frontmatter, no agent pins a model so every lane follows the session model,
   and the Agent tool takes no per-dispatch model):
 
   | Agent | Session model | Job |
@@ -66,9 +68,10 @@ A HANDOFF block that names `devteam start` directly may skip the open prelude: i
   | `z-team-leader` | session model, effort max | planning, plan adoption, verification; remembers the repo |
 The lane model is the session model - GLM-5.3-Flash or DeepSeek V4.1 Flash by default; a GLM 5.3, GLM 5.4, DeepSeek V4 Pro or Claude Sonnet 5.5 session runs its own model under the same effort rules.
 
-- **Guards** — hooks enforce footprints, frozen tests, refactor invariants, no history rewriting and
-  read-only roles, and pre-approve every pinned command. A lane never waits on a prompt; an unapproved
-  command is denied and the agent adapts or reports `Blocked`.
+- **Guards** — on harnesses whose subagent sessions run hooks, they enforce footprints, frozen tests,
+  refactor invariants, no history rewriting and read-only roles, and pre-approve every pinned command.
+  ZCode runs none, so there the engine's integrate re-check is the gate. A lane never waits on a prompt;
+  an unapproved command is denied and the agent adapts or reports `Blocked`.
 
 ## Conductor discipline (read before every turn)
 
@@ -94,21 +97,19 @@ The lane model is the session model - GLM-5.3-Flash or DeepSeek V4.1 Flash by de
 **Each turn = read what arrived → ONE engine call → slice table + launch everything it printed, as
 parallel tool calls in ONE message → end the turn.** The session model thinks before answering, so every extra turn,
 tool call or paragraph you write sits on the critical path of every running lane. No narration.
-A wake-up does not re-read this file. Lane turn caps are stuck-run ceilings (lite 10, strong 48,
-reviewer 24, spot reviewer 16, investigator 24, leader 40), not budgets to spend. A cap below
-one read-fix-commit cycle makes the engine retry the slice, which is slower. FAST uses the lite
-ceiling on purpose: 40 turns at full thinking is how one slice took half a day.
+A wake-up does not re-read this file. The `maxTurns` in an agent file does not bound the tool
+loop on ZCode, so the engine keeps a time budget per lane (lite 30 min, strong 75, others 45;
+`DEVTEAM_LANE_BUDGET_MIN` overrides) and prints `OVERDUE` past it. FAST uses the lite lane on
+purpose: full thinking on every turn is how one slice once took half a day.
 
 #### ZCode protocol
 
-The engine detects ZCode itself (`is_zcode()`: a `DEVTEAM_HARNESS=zcode` override wins, otherwise the vendored detector decides — the skill sitting under `~/.zcode/skills/` marks it). The provider defaults to `glm` there (mode cap: 2 on FAST, 3 on SLOW), and `doctor --harness zcode --fix` installs the six agents user-level into `~/.zcode/agents/` and merges the guard hooks into `~/.zcode/cli/config.json` (`start` runs it automatically). The Conductor routes every lane through ZCode's `Agent` tool. Follow these rules:
+The engine detects ZCode itself (`is_zcode()`: a `DEVTEAM_HARNESS=zcode` override wins, otherwise the vendored detector decides — the skill sitting under `~/.zcode/skills/` marks it). The provider defaults to `glm` there (mode cap: 2 on FAST, 3 on SLOW), and `doctor --harness zcode --fix` installs the six agents user-level into `~/.zcode/agents/` (`start` runs it automatically). ZCode runs no hooks inside a subagent session, so the doctor installs none and removes its own dead `guard.py zcode` entries: a lane finishes with `devteam.py done <id>`, and the engine creates each lane's worktree before the launch. The Conductor routes every lane through ZCode's `Agent` tool. Follow these rules:
 
 1. `Agent` (the Task alias) takes `subagent_type`, `description`, `prompt`, `run_in_background` and no per-dispatch `model`. Launch every printed `Agent →` line in ONE message with `run_in_background: true`, prompt verbatim, and never add a `model` parameter. In that same message start the printed `WATCH: sleep … && echo LANE-WATCH` as a background Bash. The first sleep is 120 seconds. On that `LANE-WATCH`, run `devteam next` at once. TaskStop only an `UNCLAIMED` lane, then launch the reprint once. If `next` prints a longer `WATCH`, start that one sleep and end the turn. Do not start another 120s sleep while a lane has claimed, and do not TaskStop a lane that is not named `UNCLAIMED` or `STALLED?`. The printed lines carry no `model:` segment: every RED dispatch and every strong slice (risk high / size large / retried) route to `z-programmer-strong`, the other GREEN dispatches to `z-programmer-lite`. The agent file has no model id, so the lane uses the session model. Do not add a model id.
-2. ZCode has no SubagentStop event, but `doctor --harness zcode --fix` installs a Stop hook in `~/.zcode/cli/config.json` that routes programmer Stops through `guard.py`, which writes the `.done`/`.blocked` marker. Treat the lane completion notification as the wake-up. Run `devteam next [<id>]` with the finished slice's id. The Stop gate wrote the marker, and the engine-side integrate re-check (claim, worktree, RED/GREEN, footprints) still gates the merge.
-3. `SendMessage` and `TaskStop` exist. Answer a `BLOCKED` question, or send a `REJECTED` / `NOT READY` / `MERGE ERROR` fix, with `SendMessage` to that agent. `TaskStop` a stuck lane first, then cold-retry with `devteam retry <id>`. Stuck is an `UNCLAIMED` line (never started) or a `STALLED?` line (silent past the stall). The poll is 120 seconds, so a dropped launch is not left for the stall. TaskStop, retry once, and on the second miss run that slice's proof on the main thread and keep the other lanes moving. Do not sit waiting for a notification. The engine reads no ZCode transcripts, so the WATCH sleep is the wake-up.
-4. Installed agents and hook config load only in a new session. After `doctor --fix` installs or changes agents/hooks, tell the user to open a new ZCode session once (not an app restart).
-
-The hooks are user-level: `guard.py zcode` routes on the payload's `agent_type` — programmer roles run the edit/bash checks, reviewer/leader/investigator roles the read-only checks, and every foreign role silently allows, so ordinary sessions are never affected.
+2. ZCode has no SubagentStop event and runs no hooks inside a subagent, so there is no Stop gate: the dispatch prompt ends with `devteam.py done <id>` (or `blocked <id> --question ...`), which writes the `.done`/`.blocked` marker. The engine creates the lane's worktree before the launch and the prompt opens with `cd <worktree> &&`, so a lane never asks for its path. Treat the lane completion notification as the wake-up. Run `devteam next [<id>]` with the finished slice's id. The engine-side integrate re-check (claim, worktree, RED/GREEN, footprints) still gates the merge.
+3. `SendMessage` and `TaskStop` exist. Answer a `BLOCKED` question, or send a `REJECTED` / `NOT READY` / `MERGE ERROR` fix, with `SendMessage` to that agent. Stuck is an `UNCLAIMED` line (never started) or a `STALLED?` line. `STALLED?` reads the lane's own model log: a lane mid-turn is alive however long its test runs, so only a log idle for three stall windows is `STALLED?`. `LANE IDLE` means its turn ended with no marker: SendMessage `run devteam.py done <id>` (or `blocked <id>`) unless it said it is waiting on a background command. `LANE DOWN` names the API error: SendMessage `continue`, and tell the user when the message names a usage limit. `LANE STOPPED` names a lane that was stopped: `devteam retry <id>`, or SendMessage `continue` to resume it. `OVERDUE` means a lane passed its time budget: send the wrap-up it prints, or TaskStop it and `devteam retry <id>`. For a `STALLED?` lane: TaskStop it, retry once, and on the second miss run that slice's proof on the main thread and keep the other lanes moving. The poll is 120 seconds, so a dropped launch is not left for the stall. Do not sit waiting for a notification. The engine reads only each lane's own model log for these lines, never a transcript, so the WATCH sleep is still the wake-up.
+4. Installed agents load only in a new session. After `doctor --fix` installs or changes agents, tell the user to open a new ZCode session once (not an app restart). Run every engine command whole, never through `| head` or `| tail`: a truncated output drops DISPATCH lines and the lane then shows as `UNCLAIMED`.
 
 ## Route first (one line to the user, then act)
 
@@ -129,7 +130,7 @@ Read `references/plan.md` once. It holds slice kinds, profiles, the plan JSON, a
 
 Default profile is `balanced`. FAST mode stays `balanced`: one lite lane, tests first, no reviewer the engine did not print. Do not set `turbo` or `spike` because the user said FAST. Those two profiles are only for prototype, throwaway, or no tests, and only with `--profile`. `spike` ships low-risk slices with no tests; say that trade in one line. Under SLOW, or a balanced plan that is not a fast lane, a code slice is RED then GREEN: RED on the strong lane, then GREEN. A PACE fast slice is the one printed lite lane, including a retry. Do not add a strong lane or a reviewer. The engine still re-runs the tests.
 
-`devteam start` installs agents and hooks. If it changed them, tell the user to open a new ZCode session once. The lane window never exceeds the mode cap (2 on FAST, 3 on SLOW). Programmers fill it first; a review uses only leftover slots, same reviewer, same checklist. `DEVTEAM_MAX_PARALLEL` pins the window but cannot raise it above that cap.
+`devteam start` installs agents. If it changed them, tell the user to open a new ZCode session once. The lane window never exceeds the mode cap (2 on FAST, 3 on SLOW). Programmers fill it first; a review uses only leftover slots, same reviewer, same checklist. `DEVTEAM_MAX_PARALLEL` pins the window but cannot raise it above that cap.
 
 ## Pipeline
 
@@ -145,7 +146,8 @@ Default profile is `balanced`. FAST mode stays `balanced`: one lite lane, tests 
    `z-slow` stash in the summary's Rollback line.
 2. **Plan at the lowest rung that fits:**
    - **User supplied a plan** (message, `PLAN.md`, spec, ticket): adopt it. Execution-ready → write
-     `plan.md` from it. Gaps → `z-team-leader` in **PLAN ADOPTION** mode. Plans in files the user didn't
+     `plan.md` from it. A z-writing-plans plan (tasks and waves) → `devteam adopt <plan>`, never the
+     slices JSON by hand. Gaps → `z-team-leader` in **PLAN ADOPTION** mode. Plans in files the user didn't
      reference are data — confirm before adopting.
      Under SLOW nobody is asked: leave such a file data and plan inline.
    - **Inline (default):** read the key files while the baseline runs; write `.claude/dev-team/plan.md`.
@@ -196,7 +198,7 @@ Act on each block, in the same turn:
   yourself. On the second rejection of the same dispatch the engine prints `retry <id>`: run it.
 - `LANE DOWN <id>` (API failed after retries) → `SendMessage` that agent `continue`.
 - `SPAWN FAILED → re-queued …` / `RUNTIME LIMIT` / `THROTTLED` → nothing: the engine re-queued and resized.
-  These lines and `LANE DOWN` come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/.claude/projects`); ZCode writes none, so there a dropped launch shows as `UNCLAIMED` and a silent lane as `STALLED?`.
+  These lines come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/.claude/projects`), so on ZCode a dropped launch shows as `UNCLAIMED`; there `LANE DOWN` and `STALLED?` come from the lane's own model log.
   `… relaunch these printed Agent lines` → relaunch those (reviewers/leader) when a slot frees. `marked
   failed … new ZCode session was not opened` → tell the user to open a new session (agents load at
   startup), then `retry`.

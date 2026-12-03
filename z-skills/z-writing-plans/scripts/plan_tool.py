@@ -1901,10 +1901,11 @@ def cmd_check(a):
             os.path.dirname(os.path.abspath(__file__)), "z-dev-team")
         extra_lines = advance_block(
             "z-writing-plans", "plan-ready", seen=seen, extra=(
-                "FAST chain: skip z-dev-team's open. Run python3 %s start %s "
-                "in the same turn; init reads the fast chain itself. "
+                "FAST chain: skip z-dev-team's open. Run python3 %s adopt %s, then "
+                "python3 %s start .claude/dev-team/plan.md in the same turn; "
                 "Read z-dev-team/SKILL.md for the dispatch protocol first."
-                % (os.path.join(sibling, "devteam.py"), plan_path)))
+                % (os.path.join(sibling, "devteam.py"), plan_path,
+                   os.path.join(sibling, "devteam.py"))))
     return report([], warns, "OK plan: %d tasks | %d waves | max wave width %d -> %s"
                   % (len(cs), n, width, plan_path), extra_lines)
 

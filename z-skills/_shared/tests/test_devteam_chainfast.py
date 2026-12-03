@@ -7,11 +7,28 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 DT_PATH = str(Path(__file__).resolve().parents[2] / "z-dev-team" / "scripts" / "devteam.py")
 FENCE = "`" * 3
+
+
+def _session_id():
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _stamp_line(kind):
+    """A fresh-format mode stamp, as handoff.write_mode_stamp writes it."""
+    session = _session_id()
+    if session:
+        return "%s %d %s\n" % (kind, int(time.time()), session)
+    return "%s %d\n" % (kind, int(time.time()))
 
 
 def clean_env(tmp):
@@ -59,7 +76,11 @@ class ChainFastTests(unittest.TestCase):
     def write_chain(self, repo, mode, cont):
         d = repo / ".brainstorm" / "drafts"
         d.mkdir(parents=True)
-        (d / "chain.json").write_text(json.dumps({"mode": mode, "continue": cont}))
+        body = {"mode": mode, "continue": cont, "ts": int(time.time())}
+        session = _session_id()
+        if session:
+            body["session"] = session
+        (d / "chain.json").write_text(json.dumps(body))
 
     def test_fast_chain_no_pace_file_marks_fast_lane(self):
         repo = self.new_repo()
@@ -76,7 +97,7 @@ class ChainFastTests(unittest.TestCase):
         self.write_chain(repo, "fast", True)
         sd = repo / ".claude" / "dev-team"
         sd.mkdir(parents=True)
-        (sd / "mode").write_text("slow 1770000000\n")
+        (sd / "mode").write_text(_stamp_line("slow"))
         r = self.run_init(repo)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         st = self.state(repo)
@@ -88,7 +109,7 @@ class ChainFastTests(unittest.TestCase):
         repo = self.new_repo()
         sd = repo / ".claude" / "dev-team"
         sd.mkdir(parents=True)
-        (sd / "mode").write_text("fast 1770000000\n")
+        (sd / "mode").write_text(_stamp_line("fast"))
         r = self.run_init(repo)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         st = self.state(repo)
@@ -104,7 +125,7 @@ class ChainFastTests(unittest.TestCase):
                                       + json.dumps(plan) + "\n" + FENCE + "\n")
         sd = repo / ".claude" / "dev-team"
         sd.mkdir(parents=True)
-        (sd / "mode").write_text("fast 1770000000\n")
+        (sd / "mode").write_text(_stamp_line("fast"))
         r = self.run_init(repo)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("plan profile spike is ignored", r.stdout)

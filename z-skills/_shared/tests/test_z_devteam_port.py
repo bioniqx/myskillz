@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -292,7 +293,14 @@ class DoctorAndStatsTests(Base):
             self.assertEqual(DT.effective_cap(gov), 2)
             mode = root / ".claude" / "dev-team"
             mode.mkdir(parents=True)
-            (mode / "mode").write_text("slow 1\n", encoding="utf-8")
+            # fresh slow format, as handoff.write_mode_stamp writes it (session-bound, expiring)
+            sess = ""
+            for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+                sess = (os.environ.get(name) or "").strip()
+                if sess:
+                    break
+            stamp = "slow %d %s\n" % (int(time.time()), sess) if sess else "slow %d\n" % int(time.time())
+            (mode / "mode").write_text(stamp, encoding="utf-8")
             self.assertEqual(DT.hard_cap({"root": root}), 3)
             self.assertEqual(DT.effective_cap(gov), 3)
             self.assertEqual(DT.stall_minutes(root), 45)

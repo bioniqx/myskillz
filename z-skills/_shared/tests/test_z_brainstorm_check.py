@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +13,24 @@ TODAY = "2026-10-26"
 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "_shared"))
 import decide  # noqa: E402  (path set above, like test_decide.py)
+
+
+def _session_id():
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _fresh(body):
+    """Add the ts/session fields a fresh-format stamp or chain carries."""
+    body = dict(body)
+    body.setdefault("ts", int(time.time()))
+    session = _session_id()
+    if session:
+        body.setdefault("session", session)
+    return body
 
 
 def run(mode_args, stdin="", cwd=None):
@@ -216,7 +235,7 @@ class SpecChainTests(unittest.TestCase):
         os.makedirs(os.path.join(self.root, ".brainstorm", "drafts"))
         with open(os.path.join(self.root, ".brainstorm", "drafts", "chain.json"),
                   "w", encoding="utf-8") as fh:
-            json.dump(body, fh)
+            json.dump(_fresh(body), fh)
 
     def test_a_passing_spec_on_a_fast_chain_prints_the_handoff(self):
         self.chain({"mode": "fast", "continue": True})
@@ -454,7 +473,7 @@ class StampGateTests(unittest.TestCase):
             os.makedirs(os.path.join(root, ".brainstorm", "drafts"))
             with open(os.path.join(root, ".brainstorm", "drafts", "mode.json"), "w",
                       encoding="utf-8") as fh:
-                fh.write(json.dumps({"mode": mode}) + "\n")
+                fh.write(json.dumps(_fresh({"mode": mode})) + "\n")
         return root
 
     def draft(self, count):

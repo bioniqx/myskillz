@@ -31,7 +31,7 @@ High-risk slices take the same path as every other `code` slice. The engine stil
 
 ## Plan file (`.claude/dev-team/plan.md`)
 
-Prose for the user (Understanding with its out-of-scope line, open questions, assumptions, dispatch DAG) plus one json block the engine executes (`devteam plan-template`):
+Prose for the user (Understanding with its out-of-scope line, open questions, assumptions, dispatch DAG) plus one json block the engine executes (`devteam plan-template`). A z-writing-plans plan (tasks and waves, no json block) is converted with `devteam adopt <plan>` instead of writing the block by hand: each task's step body is copied to `.claude/dev-team/bodies/<id>.md` and named in the slice's `context`, so a lane follows the plan's own tests and code. The adopted block:
 
 ```json
 {"request": "…",
@@ -64,10 +64,10 @@ Slicing rules:
 
 The conductor does not re-check these. On a printed rejection, send that text to the lane.
 
-1. Proof run, before merge, on `strict` and `balanced`. The engine re-runs the slice tests, the `verify` command, or the refactor suite, plus the file-scoped lint and typecheck. `DEVTEAM_PROOF` overrides. `DEVTEAM_PROOF_TIMEOUT` defaults to 600 seconds. At most four proofs run at once.
+1. Proof run, before merge, on `strict` and `balanced`. The engine re-runs the slice tests, the `verify` command, or the refactor suite, plus the file-scoped lint and typecheck. `DEVTEAM_PROOF` overrides. `DEVTEAM_PROOF_TIMEOUT` defaults to 600 seconds; the plan's top-level `proof_timeout` sets the start and a timed-out proof doubles it (cap 7200). At most four proofs run at once.
 2. RED proof. `strict`: every code slice. `balanced`: `risk: high` only. Tests that already pass on the RED commit are rejected.
 3. Static checks at `commit-red` and `commit-green`: no skip, tautology, TODO, empty catch, or unresolvable import. A criterion number or quoted value must appear in the test.
-4. Stop gate: `## Gate:` must show the command that ran, and `## Criteria:` must be present. `Complete` with a criterion "not met" is refused.
+4. Stop gate (harnesses whose subagents run hooks; on ZCode the lane runs `devteam.py done` itself): `## Gate:` must show the command that ran, and `## Criteria:` must be present. `Complete` with a criterion "not met" is refused.
 5. Review fails closed. APPROVED or PASS with no `## Evidence` is UNKNOWN.
 6. Plan validation: a `code` slice whose footprint has no test path is an error. Absolute or `..` paths are errors.
 7. After two rejections of the same dispatch the engine prints `retry <id>` (cold restart on `z-programmer-strong`).

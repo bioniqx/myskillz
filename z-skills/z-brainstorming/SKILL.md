@@ -48,10 +48,12 @@ later section.
 
 - `OPEN: routed` → follow `HANDOFF` or `STOP`. Do not design.
 - `MODE fast` → follow the PACE fast NEXT. It replaces the human gates below.
-- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only when the user says SLOW. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`.
+- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`.
 
-A later message that names FAST or SLOW is a new `ask.py mode` on that
-message. The script stores the choice in `.brainstorm/drafts/mode.json`.
+A later message that directs FAST or SLOW is a new `ask.py mode` on that
+message. The script stores the choice with the session id in
+`.brainstorm/drafts/mode.json`. A SLOW choice never crosses into another
+session and expires after six hours; the prelude prints `NOTE:` when it drops one.
 
 ## Hard rules (the rest of this file is detail)
 

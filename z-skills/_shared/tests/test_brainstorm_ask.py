@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -13,6 +14,24 @@ SCRIPTS = os.path.realpath(os.path.join(HERE, "..", "..", "z-brainstorming", "sc
 sys.path.insert(0, SCRIPTS)
 import ask  # noqa: E402
 import check  # noqa: E402
+import handoff  # noqa: E402
+
+
+def stamp_text(kind="slow"):
+    """A fresh-format stamp the way handoff.write_mode_stamp writes it."""
+    session = handoff.session_id()
+    if session:
+        return "%s %d %s\n" % (kind, int(time.time()), session)
+    return "%s %d\n" % (kind, int(time.time()))
+
+
+def mode_json(kind="slow"):
+    """A fresh-format mode.json body bound to this test session."""
+    body = {"mode": kind, "ts": int(time.time())}
+    session = handoff.session_id()
+    if session:
+        body["session"] = session
+    return json.dumps(body)
 
 
 def attacked(option_id):
@@ -210,11 +229,49 @@ class ModeTests(unittest.TestCase):
                 sys.stdin = old
                 sys.stdout = old_out
         self.assertEqual(rc, 0)
-        self.assertEqual(json.load(open(dest))["mode"], "fast")
+        body = json.load(open(dest))
+        self.assertEqual(body["mode"], "fast")
+        self.assertIsInstance(body["ts"], int)
+        self.assertEqual(body["session"], handoff.session_id())
         printed = buf.getvalue()
         self.assertIn("MODE fast", printed)
         self.assertIn("NEXT: follow the PACE fast NEXT", printed)
         self.assertNotIn("fast.md", printed)
+
+    def _mode(self, text, devteam_stamp, brainstorm_body):
+        dest = os.path.join(tempfile.mkdtemp(prefix="mode-"), "mode.json")
+        with open(dest, "w", encoding="utf-8") as fh:
+            json.dump(brainstorm_body, fh)
+        old, old_out = sys.stdin, sys.stdout
+        sys.stdin = _In(text)
+        buf = io.StringIO()
+        with mock.patch.object(ask, "read_mode_stamp", return_value=devteam_stamp):
+            sys.stdout = buf
+            try:
+                ask.cmd_mode(type("N", (), {"file": dest})())
+            finally:
+                sys.stdin, sys.stdout = old, old_out
+        return buf.getvalue()
+
+    def test_cmd_mode_says_when_it_dropped_a_foreign_slow_stamp(self):
+        foreign = {"mode": "slow", "ts": int(time.time()), "session": "sess-other"}
+        with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "sess-here"}):
+            handoff.LAST_IGNORED_STAMP = ""
+            printed = self._mode("build an interactive dashboard", "", foreign)
+        self.assertIn("MODE fast", printed)
+        self.assertEqual(printed.count("NOTE:"), 1, printed)
+        self.assertIn("NOTE: a SLOW stamp from another session was not carried over", printed)
+        self.assertEqual(handoff.LAST_IGNORED_STAMP, "")
+
+    def test_cmd_mode_prints_no_note_while_another_live_stamp_holds_slow(self):
+        # the brainstorm stamp is foreign, but this session's own dev-team stamp still says SLOW
+        foreign = {"mode": "slow", "ts": int(time.time()), "session": "sess-other"}
+        with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "sess-here"}):
+            handoff.LAST_IGNORED_STAMP = ""
+            printed = self._mode("build an interactive dashboard", "slow", foreign)
+        self.assertIn("MODE slow", printed)
+        self.assertNotIn("NOTE:", printed)
+        self.assertEqual(handoff.LAST_IGNORED_STAMP, "")
 
 
 class FastPickTests(unittest.TestCase):
@@ -250,6 +307,8 @@ class FastPickTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         chain = json.load(open(self.chain))
         self.assertEqual(chain["mode"], "fast")
+        self.assertEqual(chain["session"], handoff.session_id())
+        self.assertIsInstance(chain["ts"], int)
         self.assertEqual(chain["source"], "fast")
         self.assertEqual(chain["pick"], "A")
         self.assertTrue(chain["continue"])
@@ -313,27 +372,40 @@ class ChainCommandTests(unittest.TestCase):
 
     def test_a_slow_stamp_writes_a_slow_chain(self):
         home = tempfile.mkdtemp(prefix="chain-slow-")
-        cases = ((json.dumps({"mode": "slow"}), None), (None, "slow 1\n"))
+        cases = ((mode_json(), None), (None, stamp_text()))
         for mode_file, stamp in cases:
             with self.subTest(stamp=stamp):
-                mode = os.path.join(home, "mode.json")
-                if mode_file is not None:
-                    with open(mode, "w", encoding="utf-8") as fh:
-                        fh.write(mode_file + "\n")
-                repo = tempfile.mkdtemp(prefix="chain-repo-")
-                subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-                if stamp is not None:
-                    os.makedirs(os.path.join(repo, ".claude", "dev-team"))
-                    with open(os.path.join(repo, ".claude", "dev-team", "mode"), "w",
-                              encoding="utf-8") as fh:
-                        fh.write(stamp)
-                dest = os.path.join(home, "chain.json")
-                rc = subprocess.call(
-                    [sys.executable, os.path.join(SCRIPTS, "ask.py"), "chain",
-                     "--pick", "A", "--chain", dest, "--mode", mode],
-                    stdout=subprocess.DEVNULL, cwd=repo)
-                self.assertEqual(rc, 0)
-                self.assertEqual(json.load(open(dest))["mode"], "slow")
+                self._slow_chain_case(home, mode_file, stamp, expect_mode="slow")
+
+    def test_an_old_format_slow_stamp_carries_no_mode(self):
+        # A stamp without ts and session is old format; it never chains slow.
+        home = tempfile.mkdtemp(prefix="chain-old-")
+        self._slow_chain_case(home, '{"mode": "slow"}', "slow 1\n",
+                              expect_mode=None)
+
+    def _slow_chain_case(self, home, mode_file, stamp, expect_mode):
+        mode = os.path.join(home, "mode.json")
+        if mode_file is not None:
+            with open(mode, "w", encoding="utf-8") as fh:
+                fh.write(mode_file + "\n")
+        repo = tempfile.mkdtemp(prefix="chain-repo-")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        if stamp is not None:
+            os.makedirs(os.path.join(repo, ".claude", "dev-team"))
+            with open(os.path.join(repo, ".claude", "dev-team", "mode"), "w",
+                      encoding="utf-8") as fh:
+                fh.write(stamp)
+        dest = os.path.join(home, "chain.json")
+        rc = subprocess.call(
+            [sys.executable, os.path.join(SCRIPTS, "ask.py"), "chain",
+             "--pick", "A", "--chain", dest, "--mode", mode],
+            stdout=subprocess.DEVNULL, cwd=repo)
+        self.assertEqual(rc, 0)
+        chain = json.load(open(dest))
+        if expect_mode is None:
+            self.assertNotIn("mode", chain)
+        else:
+            self.assertEqual(chain["mode"], "slow")
 
 
 class EngineChainTests(unittest.TestCase):

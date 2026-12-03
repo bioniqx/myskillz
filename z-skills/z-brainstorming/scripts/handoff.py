@@ -613,21 +613,54 @@ def _doc_pace(text):
 _FAST_PHRASE = re.compile(
     r"(\bfast[\s-]*mode\b"
     r"|\bmode\s*[:=]?\s*fast\b"
-    r"|che\s*do\s*fast"
-    r"|\b(?:dung|use|using|bat|chay|lam)\s+(?:che\s*do\s+)?fast\b"
-    r"|--fast\b"
-    r"|/fast\b)")
-_FAST_CAPS = re.compile(r"(?<![A-Za-z])FAST(?![A-Za-z])")
+    r"|che\s*do\s*fast)")
 _SLOW_PHRASE = re.compile(
     r"(\bslow[\s-]*mode\b"
     r"|\bmode\s*[:=]?\s*slow\b"
     r"|che\s*do\s*slow"
     r"|che\s*do\s+chat\s*luong"
     r"|uu\s*tien\s+chat\s*luong"
-    r"|\bquality\s+mode\b"
-    r"|--slow\b"
-    r"|/slow\b)")
+    r"|\bquality\s+mode\b)")
+_FAST_CAPS = re.compile(r"(?<![A-Za-z])FAST(?![A-Za-z])")
 _SLOW_CAPS = re.compile(r"(?<![A-Za-z])SLOW(?![A-Za-z])")
+# A lone lowercase token is a candidate only behind an imperative or a
+# correction lead-in; on its own ("make the search fast") it is a mention.
+_FAST_TOKEN = re.compile(r"\bfast\b")
+_SLOW_TOKEN = re.compile(r"\bslow\b")
+_FLAG_FAST = re.compile(r"--fast\b|/fast\b")
+_FLAG_SLOW = re.compile(r"--slow\b|/slow\b")
+
+# A quoted, backticked or fenced span quotes a mode, it does not request one.
+_MENTION_RE = re.compile(
+    r"`{3}.*?`{3}"
+    r"|\"[^\n]*\""
+    r"|\u201c[^\u201d\n]*\u201d"
+    r"|\u2018[^\u2019\n]*\u2019"
+    r"|`[^`\n]*`",
+    re.S)
+
+# What may follow a BARE match before the next sentence boundary.
+_BARE_TAIL = re.compile(
+    r"[\s,.!?;:\"\u201d'()\[\]-]*"
+    r"(?:(?:di|nhe|nha|anh|a|o|um|please|pls|go)"
+    r"[\s,.!?;:\"\u201d'()\[\]-]*)*$")
+# An imperative lead-in fills the whole span from the sentence start to the
+# match: [polite subject] verb [che do/mode].
+_IMPERATIVE = re.compile(
+    r"\s*(?:(?:anh|em|hay|lam\s*on|please|pls)\s+)?"
+    r"(?:dung(?:\s*lai)?|chay|bat|chon|doi\s*sang|chuyen\s*sang|"
+    r"chuyen\s*qua|kich\s*hoat|set|use|run|enable|switch\s*to|"
+    r"turn\s*on|go\s*with)"
+    r"\s+(?:(?:che\s*do|mode)\s+)?")
+# A verb that reads as a request only for the default mode: "Lam fast di" asks
+# FAST, while "Lam SLOW mode ..." is as often a complaint as a request.
+_FAST_ONLY_IMPERATIVE = re.compile(
+    r"\s*(?:(?:anh|em|hay|lam\s*on|please|pls)\s+)?(?:lam|using)\s+"
+    r"(?:(?:che\s*do|mode)\s+)?")
+# A correction lead-in sits right before the match, anywhere in the sentence.
+_CORRECTION = re.compile(
+    r"(?:^|[\s,.!?;:])(?:but\s+actually|actually|in\s+fact|thuc\s+ra|"
+    r"that\s+ra|nhung\s+ma|hay\s+la|or\s+rather|instead)\s*$")
 
 
 def _refuses_mode(folded, word):
@@ -638,34 +671,16 @@ def _refuses_mode(folded, word):
         r"|\bno\s*%s\b)" % (word, word, word)).search(folded) is not None
 
 
-# A permission clause states the mode rule, it does not request the mode:
-# "chi khi co yeu cau moi co quyen chay SLOW mode" keeps FAST. The clause
-# must sit in the 40 folded characters before the match ("khi co yeu cau
-# moi co quyen chay " is 32); a clause after the match is left alone.
-_GATED_MODE = re.compile(
-    r"(chi\s+khi\b"
-    r"|moi\s+co\s+quyen\b"
-    r"|khi\s+co\s+yeu\s+cau\b"
-    r"|only\s+(?:when\s+(?:explicitly\s+)?requested"
-    r"|on\s+(?:an?\s+)?(?:explicit\s+)?request)"
-    r"|if\s+(?:and\s+only\s+if\s+)?asked\b)")
-
-
 def _to_folded(idx, offset):
     """Folded index of an original offset; idx[i] is folded char i's offset."""
     return max(0, bisect.bisect_right(idx, offset) - 1)
 
 
-def _gated(folded, idx, start):
-    """True when a permission clause sits just before a mode match."""
-    return _GATED_MODE.search(folded[max(0, start - 40):start]) is not None
-
-
 def _fold_with_index(text):
     """fold_ascii plus idx, where idx[i] is the original offset of folded char i.
 
-    The index lets a phrase match on the folded text report its position in
-    the original text, so the caps word and the phrase word share coordinates.
+    The index lets a caps match on the original text report its position in
+    the folded text, so every shape check runs on one coordinate system.
     """
     out, idx = [], []
     for i, ch in enumerate(text):
@@ -681,37 +696,92 @@ def _fold_with_index(text):
     return "".join(out).lower(), idx
 
 
-def _last_mode_pos(text, folded, idx, phrase, caps, gate=False):
-    """Rightmost match end in original coordinates, -1 when absent.
+def _strip_mentions(text):
+    """Drop quoted, curly-quoted, backticked and fenced spans.
 
-    gate=True skips a match that a permission clause introduces; SLOW is
-    request-only, so the clause is only ever a gate for SLOW.
+    A mode word inside them is something the user referred to, not a request.
     """
-    best = -1
-    for m in phrase.finditer(folded):
-        if gate and _gated(folded, idx, m.start()):
-            continue
-        if 0 < m.end() <= len(idx):
-            best = max(best, idx[m.end() - 1] + 1)
-    for m in caps.finditer(text):
-        if gate and _gated(folded, idx, _to_folded(idx, m.start())):
-            continue
-        best = max(best, m.end())
-    return best
+    return _MENTION_RE.sub(" ", text or "")
+
+
+def _sentence_starts(text):
+    """Offsets where a sentence begins: the start, after a newline, or after
+    one of .!?;: plus optional closing quotes and spaces."""
+    starts = {0}
+    for i, ch in enumerate(text):
+        if ch in ".!?;:\n":
+            j = i + 1
+            while j < len(text) and text[j] in " \t\"'\u201d\u2019)":
+                j += 1
+            starts.add(j)
+    return starts
+
+
+def _mode_candidates(folded, idx, body):
+    """Every mode mention as (start, end, mode, kind) in folded coordinates.
+
+    kind: "flag" counts anywhere, "shaped" may be BARE, "token" (a lone
+    lowercase word) never is.
+    """
+    found = []
+    for pattern, mode, kind, source in (
+            (_FAST_PHRASE, "fast", "shaped", folded),
+            (_SLOW_PHRASE, "slow", "shaped", folded),
+            (_FAST_CAPS, "fast", "shaped", body),
+            (_SLOW_CAPS, "slow", "shaped", body),
+            (_FAST_TOKEN, "fast", "token", folded),
+            (_SLOW_TOKEN, "slow", "token", folded),
+            (_FLAG_FAST, "fast", "flag", folded),
+            (_FLAG_SLOW, "slow", "flag", folded)):
+        for m in pattern.finditer(source):
+            if source is body:
+                found.append((_to_folded(idx, m.start()),
+                              _to_folded(idx, m.end() - 1) + 1, mode, kind))
+            else:
+                found.append((m.start(), m.end(), mode, kind))
+    return found
+
+
+def _is_directive(kind, mode, starts, start, end, tail_end, prefix_start, folded):
+    """True for BARE, IMPERATIVE, or CORRECTION; a flag is always one."""
+    if kind == "flag":
+        return True
+    prefix = folded[prefix_start:start]
+    if (_IMPERATIVE.fullmatch(prefix) or _CORRECTION.search(prefix)
+            or (mode == "fast" and _FAST_ONLY_IMPERATIVE.fullmatch(prefix))):
+        return True
+    return (kind == "shaped" and start in starts
+            and _BARE_TAIL.fullmatch(folded[end:tail_end]))
 
 
 def mode_of(text, stamped=""):
-    """fast or slow. A refusal blocks that mode; the later match wins.
+    """fast or slow. Only a directive moves the mode; a mention never does.
 
-    A SLOW match introduced by a permission clause (chi khi co yeu cau,
-    only on request) is not a match. Text that names neither mode keeps
-    the stamp. An empty text, a missing stamp, and a stored normal are fast.
+    A directive is the mode phrase alone in its sentence (SLOW. Fast mode),
+    an imperative lead-in at the sentence start (Dung SLOW mode cho phan
+    refactor, use FAST mode), or a correction lead-in right before the match
+    (SLOW please, but actually FAST). --slow/--fast and /slow//fast count
+    anywhere. Questions, complaints and rule statements only mention a mode,
+    so they keep the stamp. A refusal blocks that mode; with a directive on
+    each side the later one wins. Blank text is fast.
     """
     if not (text or "").strip():
         return "fast"
-    folded, idx = _fold_with_index(text)
-    fast_at = _last_mode_pos(text, folded, idx, _FAST_PHRASE, _FAST_CAPS)
-    slow_at = _last_mode_pos(text, folded, idx, _SLOW_PHRASE, _SLOW_CAPS, gate=True)
+    body = _strip_mentions(text)
+    folded, idx = _fold_with_index(body)
+    starts = _sentence_starts(folded)
+    fast_at = slow_at = -1
+    for start, end, mode, kind in _mode_candidates(folded, idx, body):
+        tail_end = min((pos for pos in starts if pos > start),
+                       default=len(folded))
+        prefix_start = max(pos for pos in starts if pos <= start)
+        if not _is_directive(kind, mode, starts, start, end, tail_end,
+                             prefix_start, folded):
+            continue
+        if mode == "fast":
+            fast_at = max(fast_at, start)
+        else:
+            slow_at = max(slow_at, start)
     if _refuses_mode(folded, "fast"):
         fast_at = -1
     if _refuses_mode(folded, "slow"):
@@ -725,18 +795,160 @@ def mode_of(text, stamped=""):
     return "slow" if slow_at > fast_at else "fast"
 
 
+# --- stamps: a stored mode is session-scoped and expires ----------------------
+# The prelude writes the mode it chose so follow-up messages keep it. A SLOW
+# choice must never leak into another conversation: the stamp carries the
+# session id and the unix time, and a reader drops a SLOW stamp that is stale
+# or was written by another session, then names the drop in LAST_IGNORED_STAMP
+# so the prelude can say it out loud instead of switching modes silently.
+
+SLOW_STAMP_TTL_S = 6 * 3600
+CHAIN_TTL_S = 24 * 3600
+CHAIN_TTL_NO_SESSION_S = 6 * 3600
+LAST_IGNORED_STAMP = ""
+
+_SESSION_VARS = ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")
+
+
+def session_id():
+    """The harness session id, or empty when the harness has none."""
+    for name in _SESSION_VARS:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _as_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _fresh(ts, session, ttl, now):
+    """True when a stamp's time and session still bind the current run.
+
+    A stamp without a session counts only in a harness that has none; next
+    to a harness with session ids it is old format and is dropped.
+    """
+    seconds = _as_number(ts)
+    if seconds is None:
+        return False
+    if now is None:
+        now = time.time()
+    if not 0 <= now - seconds <= ttl:
+        return False
+    here = session_id()
+    if session:
+        return session == here
+    return not here
+
+
+def stamped_mode(kind, ts, session, now=None):
+    """fast, slow, or empty for a stored stamp.
+
+    fast always stays fast. slow holds only while it is fresh and it was
+    written for this session.
+    """
+    if kind == "fast":
+        return "fast"
+    if kind != "slow":
+        return ""
+    return "slow" if _fresh(ts, session or "", SLOW_STAMP_TTL_S, now) else ""
+
+
+def chain_is_fresh(body, now=None):
+    """True when chain.json still carries a live FAST chain for this session.
+
+    The fast chain hands the plan on without another question; it expires
+    after a day in the session that wrote it, or after six hours when no
+    session ids exist. A chain without a timestamp is old format and is
+    never fresh.
+    """
+    if not isinstance(body, dict):
+        return False
+    if body.get("continue") is not True or body.get("mode") != "fast":
+        return False
+    session = body.get("session") or ""
+    ttl = CHAIN_TTL_S if session else CHAIN_TTL_NO_SESSION_S
+    return _fresh(body.get("ts"), session, ttl, now)
+
+
+def _age_text(ts, now):
+    """Human age of a stamp past the TTL, or empty while it is fresh."""
+    seconds = _as_number(ts)
+    if seconds is None:
+        return ""
+    if now is None:
+        now = time.time()
+    age = now - seconds
+    if age <= SLOW_STAMP_TTL_S:
+        return ""
+    if age < 2 * 3600:
+        return "%d minutes old" % max(int(age // 60), 1)
+    if age < 48 * 3600:
+        return "%d hours old" % int(age // 3600)
+    return "%d days old" % int(age // 86400)
+
+
+def stamp_drop_note(kind, ts, session, now=None):
+    """One line on why a stored stamp was dropped; empty when it was kept."""
+    if kind != "slow":
+        return ""
+    if _fresh(ts, session or "", SLOW_STAMP_TTL_S, now):
+        return ""
+    why = []
+    if session:
+        if session != session_id():
+            why.append("from another session")
+    elif session_id():
+        why.append("written before session tracking (old format)")
+    age = _age_text(ts, now)
+    if age:
+        why.append(age)
+    if not why:
+        why.append("without a readable timestamp" if _as_number(ts) is None
+                   else "with an impossible timestamp")
+    return ("a SLOW stamp %s was not carried over; say SLOW mode to resume SLOW"
+            % ", ".join(why))
+
+
+def _note_dropped_stamp(mode):
+    """Print and clear the drop reason once, so a mode never changes silently."""
+    global LAST_IGNORED_STAMP
+    if LAST_IGNORED_STAMP and mode != "slow":
+        print("NOTE: %s" % LAST_IGNORED_STAMP)
+    LAST_IGNORED_STAMP = ""
+
+
 def _mode_stamp_path():
     return os.path.join(_repo_root(), ".claude", "dev-team", "mode")
 
 
 def read_mode_stamp():
-    """First field of the mode stamp: fast, slow, or empty."""
+    """The stored mode: fast, slow, or empty.
+
+    A dropped SLOW stamp (stale, or written by another session) is reported
+    in LAST_IGNORED_STAMP.
+    """
+    global LAST_IGNORED_STAMP
     try:
         with open(_mode_stamp_path(), encoding="utf-8") as fh:
             parts = fh.readline().split()
     except OSError:
         return ""
-    return parts[0] if parts else ""
+    if not parts:
+        return ""
+    kind = parts[0]
+    ts = parts[1] if len(parts) > 1 else ""
+    session = parts[2] if len(parts) > 2 else ""
+    mode = stamped_mode(kind, ts, session)
+    if kind == "slow" and mode != "slow":
+        LAST_IGNORED_STAMP = stamp_drop_note(kind, ts, session)
+    return mode
 
 
 # Subagent waves. ZCode wakes the conductor only when an Agent notifies, so a
@@ -802,27 +1014,44 @@ def lane_banner(mode):
 
 
 def write_mode_stamp(kind):
-    """One line, `fast` or `slow` plus the unix time. Same rules as the pace file."""
+    """One line: the mode, the unix time, and this session's id when there is one."""
     if kind not in ("fast", "slow"):
         return
     path = _mode_stamp_path()
+    session = session_id()
+    line = ("%s %d %s\n" % (kind, int(time.time()), session) if session
+            else "%s %d\n" % (kind, int(time.time())))
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("%s %d\n" % (kind, int(time.time())))
+            fh.write(line)
     except OSError:
         pass
 
 
 def _brainstorm_stamped():
-    """Brainstorming keeps its stamp in .brainstorm/drafts/mode.json."""
+    """Brainstorming keeps its stamp in .brainstorm/drafts/mode.json.
+
+    The file carries mode, ts and session; a stale or foreign SLOW stamp is
+    dropped and named in LAST_IGNORED_STAMP.
+    """
+    global LAST_IGNORED_STAMP
     path = os.path.join(_repo_root(), ".brainstorm", "drafts", "mode.json")
     try:
         with open(path, encoding="utf-8") as fh:
-            kind = json.load(fh).get("mode")
+            body = json.load(fh)
     except (OSError, json.JSONDecodeError):
         return ""
-    return kind if isinstance(kind, str) else ""
+    if not isinstance(body, dict):
+        return ""
+    kind = body.get("mode")
+    if not isinstance(kind, str):
+        return ""
+    session = body.get("session") or ""
+    mode = stamped_mode(kind, body.get("ts"), session)
+    if kind == "slow" and mode != "slow":
+        LAST_IGNORED_STAMP = stamp_drop_note(kind, body.get("ts"), session)
+    return mode
 
 
 def _line_count(path):
@@ -848,7 +1077,7 @@ def _repo_root():
 
 
 def _chain_is_fast():
-    """True when brainstorming already chose FAST and asked the chain to continue."""
+    """True when brainstorming's fresh chain still says continue as FAST."""
     seen = []
     for root in (_repo_root(), os.getcwd()):
         if root in seen:
@@ -860,7 +1089,7 @@ def _chain_is_fast():
                 body = json.load(fh)
         except (OSError, json.JSONDecodeError):
             continue
-        if body.get("mode") == "fast" and body.get("continue") is True:
+        if chain_is_fresh(body):
             return True
     return False
 
@@ -1065,6 +1294,7 @@ def _prelude(args, text):
         stamped = (read_mode_stamp() if name != "z-brainstorming"
                    else (_brainstorm_stamped() or read_mode_stamp()))
         mode = mode_of(text, stamped)
+        _note_dropped_stamp(mode)
         write_mode_stamp(mode)
         if mode == "slow":
             _set_pace_file("slow")

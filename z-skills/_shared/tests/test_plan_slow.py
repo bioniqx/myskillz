@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,11 +90,21 @@ def with_t01(body, spec_range=BEHAVIOR_RANGE):
     return plan_text(spec_range) + "### T01: settings\n\n" + body + "\n"
 
 
-def stamp_slow(root, text="slow 123\n"):
+def stamp_slow(root, text="slow"):
+    """A fresh-format mode stamp; `text` may be an old-format line."""
+    kind = text.split()[0]
+    session = ""
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        session = (os.environ.get(name) or "").strip()
+        if session:
+            break
     path = os.path.join(root, ".claude", "dev-team", "mode")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
+        if session:
+            fh.write("%s %d %s\n" % (kind, int(time.time()), session))
+        else:
+            fh.write("%s %d\n" % (kind, int(time.time())))
 
 
 class TempRepo(unittest.TestCase):

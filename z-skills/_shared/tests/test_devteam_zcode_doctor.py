@@ -34,6 +34,7 @@ BAD_KEYS = ("effort:", "hooks:", "mode:", "permissionMode:", "steps:",
             "omitClaudeMd:", "variant:", "memory:", "isolation:", "temperature:")
 AGENTS_SRC = os.path.join(os.path.dirname(SCRIPTS), "agents")
 GUARD_CMD = "python3 " + os.path.join(SCRIPTS, "guard.py") + " zcode"
+OLD_DOCTOR_GUARD_CMD = "python3 /old/doctor/path/guard.py zcode"
 
 
 def frontmatter(path):
@@ -138,32 +139,68 @@ class TestDevteamZcodeDoctor(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude", "settings.local.json")))
         self.assertFalse(os.path.exists(os.path.join(self.home, ".claude", "settings.local.json")))
 
-    def test_hooks_merge_preserves_user_config(self):
+    def test_fix_writes_no_hooks_and_removes_the_dead_ones(self):
+        """ZCode runs no hooks in subagent sessions: the doctor writes no guard entries and on
+        --fix removes the dead ones an older doctor merged in; user hooks and keys survive."""
         cli = os.path.join(self.home, ".zcode", "cli")
         os.makedirs(cli, exist_ok=True)
         cfg_path = os.path.join(cli, "config.json")
         with open(cfg_path, "w", encoding="utf-8") as f:
-            json.dump({"plugins": {"theme": {"enabled": True}}, "model": "acct/Main"}, f)
-        self.zfix()
+            json.dump({"plugins": {"theme": {"enabled": True}}, "model": "acct/Main",
+                       "hooks": {"enabled": True, "events": {
+                           "PreToolUse": [
+                               {"matcher": "Write|Edit",
+                                "hooks": [{"type": "process", "command": OLD_DOCTOR_GUARD_CMD}]},
+                               {"matcher": "Bash",
+                                "hooks": [{"type": "process", "command": OLD_DOCTOR_GUARD_CMD},
+                                          {"type": "process", "command": "user-tool"}]},
+                           ],
+                           "Stop": [{"hooks": [{"type": "process", "command": OLD_DOCTOR_GUARD_CMD}]}],
+                           "Notification": [{"hooks": [{"type": "process", "command": "user-notify"}]}]},
+                           "PreToolUse": [{"hooks": [{"type": "process", "command": OLD_DOCTOR_GUARD_CMD}]}]}}, f)
+        out = self.zfix()
         with open(cfg_path, encoding="utf-8") as f:
             cfg = json.load(f)
         self.assertEqual(cfg["plugins"], {"theme": {"enabled": True}})
         self.assertEqual(cfg["model"], "acct/Main")
         hooks = cfg.get("hooks") or {}
-        self.assertIn("enabled", hooks)
-        self.assertTrue(hooks["enabled"])
+        self.assertTrue(hooks["enabled"])                       # hooks.enabled is untouched
         events = hooks.get("events") or {}
-        self.assertEqual(events.get("PreToolUse"), [
-            {"matcher": "Write|Edit", "hooks": [{"type": "process", "command": GUARD_CMD}]},
-            {"matcher": "Bash", "hooks": [{"type": "process", "command": GUARD_CMD}]},
-        ])
-        self.assertEqual(events.get("Stop"), [{"hooks": [{"type": "process", "command": GUARD_CMD}]}])
-        for key in ("PreToolUse", "Stop"):  # legacy unwrapped keys must not survive a render
-            self.assertNotIn(key, hooks)
+        self.assertEqual(events.get("PreToolUse"),
+                         [{"matcher": "Bash", "hooks": [{"type": "process", "command": "user-tool"}]}])
+        self.assertEqual(events.get("Notification"),
+                         [{"hooks": [{"type": "process", "command": "user-notify"}]}])
+        self.assertEqual(events.get("Stop"), [])                # emptied matchers are dropped
+        self.assertEqual(hooks.get("PreToolUse"), [])           # legacy unwrapped key, emptied
+        raw = open(cfg_path, encoding="utf-8").read()
+        self.assertNotIn("guard.py", raw)                       # no guard entry written or kept
+        self.assertIn("hooks: not used on zcode (subagent sessions run no hooks; "
+                      "lanes finish with devteam.py done)", out)
+        self.assertIn("hooks: removed 4 dead guard.py hook entries from %s" % cfg_path, out)
+        with open(cfg_path + ".devteam-bak", encoding="utf-8") as f:    # the user's file: the pre-edit copy stays
+            self.assertIn(OLD_DOCTOR_GUARD_CMD, f.read())
+        self.assertIn("previous copy: %s.devteam-bak" % cfg_path, out)
+
+    def test_a_clean_config_stays_untouched_and_gets_no_removal_line(self):
+        cli = os.path.join(self.home, ".zcode", "cli")
+        os.makedirs(cli, exist_ok=True)
+        cfg_path = os.path.join(cli, "config.json")
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"enabled": True, "events": {
+                "Notification": [{"hooks": [{"type": "process", "command": "user-notify"}]}]}}}, f)
+        before = open(cfg_path, encoding="utf-8").read()
+        out = self.zfix()
+        self.assertEqual(open(cfg_path, encoding="utf-8").read(), before)
+        self.assertNotIn("removed", out)
+        self.assertIn("hooks: not used on zcode", out)
 
     def test_changed_files_are_replaced_in_place_without_bak(self):
         agents_dir = os.path.join(self.home, ".zcode", "agents")
         cfg_path = os.path.join(self.home, ".zcode", "cli", "config.json")
+        cli_dir = os.path.dirname(cfg_path)
+        os.makedirs(cli_dir, exist_ok=True)   # the doctor only rewrites a config that exists
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump({"model": "acct/Main"}, f)
         self.zfix()
         agent = os.path.join(agents_dir, "z-programmer-strong.md")
         want = dt.zcode_agent_text(AGENTS_SRC, "z-programmer-strong")
@@ -183,44 +220,57 @@ class TestDevteamZcodeDoctor(unittest.TestCase):
                       [f for f in os.listdir(os.path.dirname(cfg_path)) if f.endswith(".bak")])
         self.assertFalse(baks, baks)
 
-    def test_two_guard_paths_on_one_matcher_collapse_to_the_installed_skill(self):
+    def test_remove_hooks_counts_both_shapes_and_leaves_foreign_hooks(self):
+        """_zcode_remove_hooks: guard commands under matchers AND bare hook objects are counted;
+        a matcher entry that loses every hook is dropped, one that keeps a user hook survives."""
         installed = "python3 " + os.path.expanduser("~/.zcode/skills/z-dev-team/scripts/guard.py") + " zcode"
         repo = "python3 " + os.path.join(SCRIPTS, "guard.py") + " zcode"
         cfg = {"hooks": {"enabled": True, "events": {
             "PreToolUse": [
                 {"matcher": "Write|Edit", "hooks": [{"type": "process", "command": installed}]},
-                {"matcher": "Bash", "hooks": [{"type": "process", "command": installed}]},
-                {"matcher": "Write|Edit", "hooks": [{"type": "process", "command": repo}]},
-                {"matcher": "Bash", "hooks": [{"type": "process", "command": repo}]},
+                {"matcher": "Bash", "hooks": [{"type": "process", "command": repo},
+                                              {"type": "process", "command": "user-tool"}]},
             ],
             "Stop": [
                 {"hooks": [{"type": "process", "command": installed}]},
                 {"hooks": [{"type": "process", "command": repo}]},
+                {"type": "process", "command": repo},       # bare hook object, no matcher
+                {"type": "process", "command": "user-stop"},
             ],
         }}}
-        dt._zcode_add_hooks(cfg, repo)
-        events = cfg["hooks"]["events"]
-        self.assertEqual(events["PreToolUse"], [
-            {"matcher": "Write|Edit", "hooks": [{"type": "process", "command": installed}]},
-            {"matcher": "Bash", "hooks": [{"type": "process", "command": installed}]},
-        ])
-        self.assertEqual(events["Stop"], [
-            {"hooks": [{"type": "process", "command": installed}]},
-        ])
-        reversed_cfg = {"hooks": {"enabled": True, "events": {
-            "Stop": [
-                {"hooks": [{"type": "process", "command": repo}]},
-                {"hooks": [{"type": "process", "command": installed}]},
-            ],
-        }}}
-        dt._zcode_add_hooks(reversed_cfg, repo)
-        self.assertEqual(reversed_cfg["hooks"]["events"]["Stop"], [
-            {"hooks": [{"type": "process", "command": installed}]},
-        ])
+        cfg_path = os.path.join(self.home, ".zcode", "cli", "config.json")
+        os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        removed = dt._zcode_remove_hooks(cfg_path)
+        self.assertEqual(removed, 5)
+        with open(cfg_path, encoding="utf-8") as f:
+            events = json.load(f)["hooks"]["events"]
+        self.assertEqual(events["PreToolUse"],
+                         [{"matcher": "Bash", "hooks": [{"type": "process", "command": "user-tool"}]}])
+        self.assertEqual(events["Stop"], [{"type": "process", "command": "user-stop"}])
+        self.assertEqual(json.load(open(cfg_path, encoding="utf-8"))["hooks"]["enabled"], True)
+
+    def test_remove_hooks_is_zero_on_missing_or_broken_config(self):
+        cfg_path = os.path.join(self.home, ".zcode", "cli", "config.json")
+        self.assertEqual(dt._zcode_remove_hooks(cfg_path), 0)      # missing file
+        os.makedirs(os.path.dirname(cfg_path), exist_ok=True)
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            f.write("{not json")
+        self.assertEqual(dt._zcode_remove_hooks(cfg_path), 0)      # unparseable: untouched
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"enabled": True}}, f)
+        before = open(cfg_path, encoding="utf-8").read()
+        self.assertEqual(dt._zcode_remove_hooks(cfg_path), 0)      # no hooks key: no rewrite
+        self.assertEqual(open(cfg_path, encoding="utf-8").read(), before)
 
     def test_rerun_is_a_noop(self):
         agents_dir = os.path.join(self.home, ".zcode", "agents")
         cli_dir = os.path.join(self.home, ".zcode", "cli")
+        os.makedirs(cli_dir, exist_ok=True)   # the doctor only rewrites a config that exists
+        with open(os.path.join(cli_dir, "config.json"), "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"enabled": True, "events": {
+                "Notification": [{"hooks": [{"type": "process", "command": "user-notify"}]}]}}}, f)
         self.zfix()
         cfg_path = os.path.join(cli_dir, "config.json")
         agent = os.path.join(agents_dir, "z-programmer-strong.md")

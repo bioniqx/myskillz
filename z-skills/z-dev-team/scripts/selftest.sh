@@ -17,6 +17,9 @@ unset DEVTEAM_GLM_TIER DEVTEAM_MAX_PARALLEL ANTHROPIC_BASE_URL CLAUDE_CONFIG_DIR
 # Pin the harness: DEVTEAM_HARNESS wins over every ambient marker, so a stray
 # ZCODE* variable in the session cannot flip the engine's detection.
 export DEVTEAM_HARNESS=zcode
+# Pin the session too: a mode stamp binds to the session that wrote it, so the slow stamps
+# below name this fixed id and an ambient session variable cannot make them look stale.
+export ZCODE_SESSION_ID=selftest; unset CLAUDE_CODE_SESSION_ID CLAUDE_SESSION_ID
 export HOME="$TMP/home"; mkdir -p "$HOME"
 git config --global user.email t@t; git config --global user.name t
 R="$(mkt)/repo"; mkdir -p "$R"; cd "$R"
@@ -127,12 +130,12 @@ check "bash guard allows git checkout <ref> -- file" '[[ -z "$(hook bash "{\"too
 check "bash-ro allows redirect to /dev/null" '[[ -z "$(hook bash-ro "{\"tool_input\":{\"command\":\"ls > /dev/null; x 2>/dev/null; y 2>&1 | tail\"}}")" ]]'
 check "bash-ro denies redirect to file" '[[ "$(hook bash-ro "{\"tool_input\":{\"command\":\"echo a > b.txt\"}}")" == *deny* ]]'
 echo "== doctor (zcode): installs the six agents user-level and merges the guard hooks"
-D doctor --fix >/dev/null 2>&1
+OUT=$(D doctor --fix 2>&1)
 check "doctor installs the six zcode agents into ~/.zcode/agents" '[ "$(ls "$HOME/.zcode/agents"/*.md | wc -l)" -eq 6 ] && [ -f "$HOME/.zcode/agents/z-programmer-strong.md" ] && [ ! -e "$HOME/.zcode/agents/z-programmer.md" ]'
-check "doctor merges the PreToolUse + Stop hooks into ~/.zcode/cli/config.json" 'grep -q "guard.py zcode" "$HOME/.zcode/cli/config.json" && grep -q "\"enabled\": true" "$HOME/.zcode/cli/config.json"'
+check "doctor reports hooks are not used on zcode" '[[ "$OUT" == *"hooks: not used on zcode"* ]]'
 check "doctor writes nothing under the project root" '[ ! -e "$R/.claude/agents" ]'
 OUT=$(D doctor 2>&1)
-check "doctor all good after fix" '[[ "$OUT" == *"DOCTOR: all ZCode agents and hooks installed"* ]]'
+check "doctor all good after fix" '[[ "$OUT" == *"DOCTOR: all ZCode agents installed"* ]]'
 
 # ---------------------------------------------------------------- FAST MODE --
 echo "== fast mode: a second repo, --spike (level 4) + start + next"
@@ -743,7 +746,7 @@ check "a second next does not re-integrate or re-print anything" 'OUT2=$(D next 
 check "a forged .done for an unfinished lane is harmless: integrate re-checks and rejects" 'echo "{}" > .claude/dev-team/slices/M2.done; OUT=$(D next 2>&1); [[ "$OUT" == *"M2: REJECTED"* ]] && [ ! -f .claude/dev-team/slices/M2.done ]'
 check "M2 stays inflight for a warm fix after the rejection" 'D status | grep -q "M2     inflight"'
 # SLOW contract: the same BLOCKED lane is answered by the Conductor itself, nobody is asked
-check "under a slow stamp a BLOCKED lane is answered by the conductor: nobody is asked" 'mkdir -p .claude/dev-team && echo "slow $(date +%s)" > .claude/dev-team/mode
+check "under a slow stamp a BLOCKED lane is answered by the conductor: nobody is asked" 'mkdir -p .claude/dev-team && echo "slow $(date +%s) selftest" > .claude/dev-team/mode
 stopq "$MW2" "## Status: Blocked
 ## Notes: need src/shared.js which is outside my footprint" >/dev/null
 OUT=$(D next 2>&1); rm -f .claude/dev-team/mode
@@ -1307,7 +1310,7 @@ mkdir -p src tests && echo base > src/a.js
 # import); RED fails because the stub returns the wrong value
 printf 'def one():\n    return 0\n' > src/one.py
 git add -A && git commit -qm init
-mkdir -p .claude/dev-team && echo "slow $(date +%s)" > .claude/dev-team/mode
+mkdir -p .claude/dev-team && echo "slow $(date +%s) selftest" > .claude/dev-team/mode
 echo "short $(date +%s)" > .claude/dev-team/pace
 cat > plan.md <<'EOF'
 # slow plan

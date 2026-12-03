@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -19,6 +20,14 @@ _spec.loader.exec_module(DT)
 
 NAME_ERR = ('  File "app.py", line 2, in <module>\n'
             "NameError: name 'foo' is not defined")
+
+
+def _session_id():
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
 
 
 class SlowRepo(unittest.TestCase):
@@ -38,10 +47,15 @@ class SlowRepo(unittest.TestCase):
                         "-c", "commit.gpgsign=false"] + list(args), cwd=self.tmp,
                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def stamp(self, text):
+    def stamp(self, text="slow"):
+        """A fresh-format stamp; the argument may be an old-format line."""
         d = Path(self.tmp, ".claude", "dev-team")
         d.mkdir(parents=True, exist_ok=True)
-        (d / "mode").write_text(text)
+        kind = text.split()[0]
+        session = _session_id()
+        line = "%s %d %s\n" % (kind, int(time.time()), session) if session else (
+            "%s %d\n" % (kind, int(time.time())))
+        (d / "mode").write_text(line)
 
     def main(self, argv):
         buf = io.StringIO()

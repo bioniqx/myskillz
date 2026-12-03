@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +21,17 @@ def _load_devteam():
 
 
 devteam = _load_devteam()
+
+
+def _stamp_line(kind):
+    """A fresh slow/fast mode stamp, as handoff.write_mode_stamp writes it."""
+    session = ""
+    for name in ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"):
+        session = (os.environ.get(name) or "").strip()
+        if session:
+            break
+    return "%s %d %s\n" % (kind, int(time.time()), session) if session \
+        else "%s %d\n" % (kind, int(time.time()))
 
 MOD = "def inc(n):\n    return n + 1\n"
 RUNNER = ("\n"
@@ -149,10 +161,10 @@ class ModeStampTests(unittest.TestCase):
         sd = os.path.join(root, ".claude", "dev-team")
         os.makedirs(sd)
         with open(os.path.join(sd, "mode"), "w", encoding="utf-8") as fh:
-            fh.write("slow 1770000000\n")
+            fh.write(_stamp_line("slow"))
         self.assertEqual(devteam.mode_stamp(root), "slow")
         with open(os.path.join(sd, "mode"), "w", encoding="utf-8") as fh:
-            fh.write("fast 1770000000\n")
+            fh.write(_stamp_line("fast"))
         self.assertEqual(devteam.mode_stamp(root), "fast")
 
 
@@ -210,7 +222,7 @@ class MutantCliTests(unittest.TestCase):
         os.makedirs(os.path.join(self.root, ".claude", "dev-team"), exist_ok=True)
         with open(os.path.join(self.root, ".claude", "dev-team", "mode"), "w",
                   encoding="utf-8") as fh:
-            fh.write("slow 1\n")
+            fh.write(_stamp_line("slow"))
         for name, body, verdict in (("test_ok.py", OK_TEST, "ok"),
                                     ("test_none.py", NO_ASSERT_TEST, "skip")):
             with open(os.path.join(self.root, name), "w", encoding="utf-8") as fh:
