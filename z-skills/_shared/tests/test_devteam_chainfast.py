@@ -2,6 +2,7 @@
 marks fast_lane; a slow mode stamp still wins and stays strict. No model calls."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,23 @@ class ChainFastTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         st = self.state(repo)
         self.assertEqual(st["pace"], "fast")
+        self.assertIs(st["slices"]["S1"]["fast_lane"], True)
+
+    def test_fast_stamp_ignores_a_spike_profile_in_the_plan(self):
+        repo = self.new_repo()
+        plan = json.loads(re.search(r"```json\n(.*?)\n```",
+                                     (repo / "plan.md").read_text(), re.S).group(1))
+        plan["profile"] = "spike"
+        (repo / "plan.md").write_text("# plan\n" + FENCE + "json\n"
+                                      + json.dumps(plan) + "\n" + FENCE + "\n")
+        sd = repo / ".claude" / "dev-team"
+        sd.mkdir(parents=True)
+        (sd / "mode").write_text("fast 1770000000\n")
+        r = self.run_init(repo)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("plan profile spike is ignored", r.stdout)
+        st = self.state(repo)
+        self.assertEqual(st["profile"], "balanced")
         self.assertIs(st["slices"]["S1"]["fast_lane"], True)
 
     def test_no_chain_and_no_pace_stays_full_lane(self):

@@ -1732,6 +1732,17 @@ def cmd_init(a):
             "new_files": list(s.get("new_files") or []),
         }
     prof = resolve_profile(a, plan)
+    cli_profile = bool(getattr(a, "profile", None) or getattr(a, "spike", False)
+                       or getattr(a, "fast", None) is not None)
+    fast_run = (mode_stamp(root) == "fast" or _chain_mode_fast(root)
+                or read_pace(root) == "fast")
+    if fast_run and not cli_profile and prof in ("turbo", "spike"):
+        # The plan file used to say "fast mode" means spike. That drops tests.
+        # FAST mode stays balanced unless start was given an explicit profile flag.
+        out("FAST: plan profile %s is ignored. FAST stays balanced so the tests run. "
+            "spike or turbo only with --profile, and only when the user says "
+            "prototype, throwaway, or no tests." % prof)
+        prof = "balanced"
     slow = mode_stamp(root) == "slow"
     if slow:
         # A slow stamp refuses turbo and spike even when the plan or a --fast
@@ -1811,6 +1822,10 @@ def cmd_init(a):
     if fast_lane:
         out("PACE fast: one lite lane per code slice, including high-risk; "
             "proof and frozen tests stay; no reviewer lane")
+        test_cmd = str((plan.get("commands") or {}).get("test") or "").strip().lower()
+        if test_cmd in ("", "none"):
+            out("FAST: commands.test is none, so the engine cannot re-run a suite. "
+                "Put the repo's real test command in the plan.")
         if n > 3:
             out("FAST: %d slices. Each slice is one lite lane. Overlapping files run "
                 "one at a time, so this plan is the clock." % n)

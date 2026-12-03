@@ -25,7 +25,7 @@ Task shapes: **greenfield** → `start` runs `git init`; S1 = `chore` scaffold (
 | `turbo` | one final full gate | none | one final, sharded, spot | one final |
 | `spike` | turbo, low-risk slices ship with no tests | none | final, spot | one final |
 
-A skipped RED run is replaced by a static check: `commit-red` refuses tests with no assertions or fewer cases than criteria. Choose `turbo` or `spike` only when the user asks ("fast mode", "nhanh nhất", "prototype", "throwaway", "no tests"). In `spike`, say in one line what is traded and list every untested slice at the end. In `turbo`/`spike` never block on a question: take the recommended default and record it under `## Assumptions`.
+A skipped RED run is replaced by a static check: `commit-red` refuses tests with no assertions or fewer cases than criteria. `turbo` or `spike` only when the user says prototype, throwaway, or no tests, and `start` is given `--profile`. FAST mode, `che do fast`, and `nhanh` stay on `balanced`: one lite lane, tests first, the engine re-runs them. They are not spike. In `spike`, say in one line what is traded and list every untested slice at the end. In `turbo`/`spike` never block on a question: take the recommended default and record it under `## Assumptions`.
 
 High-risk slices take the same path as every other `code` slice. The engine still re-runs the RED commit and rejects tests that already pass.
 
