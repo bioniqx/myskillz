@@ -262,6 +262,7 @@ Architectural path — load it for the inline self-review of every spec
 (architectural.md §4) and when launching escalated spec review lanes.
 `visual-companion.md` only if accepted. `scripts/check.py` is run
 (R14), never read.
+`siblings.md` when routing to or borrowing from a sibling.
 
 ## R10 — Research before recommending
 
@@ -397,6 +398,9 @@ The approved deliverable picks the next owner; announce it in one line. Under SL
   new request to classify. Under SLOW no nod is waited for: probe what the recommendation needs; the Spike ends with its recommendation and the summary.
 - Done and the user wants a commit or PR message → `z-git-diff-summary`
   (counts toward the 3-skill cap).
+- Exit events `game-dev`, `ui-design`, `find-skill`, `viral-video`,
+  `product-video` leave for the gamedev, UI-design, skill-finder and video
+  siblings; all 12 rows (trigger words, commands, guards): `siblings.md`.
 
 ## R14 — Verify before you cite, send, or write
 
