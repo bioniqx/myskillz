@@ -15,6 +15,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HANDOFF = os.path.join(HERE, "..", "handoff.py")
 CHECK_SPEC = os.path.join(HERE, "..", "..", "z-idea-to-spec", "scripts", "check_spec.py")
 
+
+def _load_handoff_module():
+    """The canonical handoff.py lives in _shared/, not on the default path."""
+    spec = importlib.util.spec_from_file_location(
+        "handoff", os.path.join(HERE, "..", "handoff.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+handoff = _load_handoff_module()
+
 SESSION_VARS = ("ZCODE_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")
 
 
@@ -1280,6 +1292,203 @@ class SpecLintTests(unittest.TestCase):
         rc, out = self.lint(path)
         self.assertEqual(rc, 1)
         self.assertIn("FAIL verdict", out)
+
+
+NEW_SIBLINGS = (
+    "z-find-skills",
+    "z-frontend-design",
+    "z-awesome-gamedev",
+    "z-video-shotcraft",
+    "z-viral-video-studio",
+)
+
+
+class SiblingRouteTests(unittest.TestCase):
+    """Every installed z-* sibling is a route, call, and exit target."""
+
+    def test_skills_lists_all_thirteen_folders(self):
+        self.assertEqual(len(handoff.SKILLS), 13)
+        for name in NEW_SIBLINGS:
+            self.assertIn(name, handoff.SKILLS)
+
+    def test_route_rules_sit_between_docs_and_diff_summary(self):
+        names = [name for name, _rx in handoff.ROUTE_RULES]
+        self.assertEqual(len(names), 12)
+        docs_pos = names.index("z-doc-generator")
+        self.assertEqual(names[docs_pos + 1:docs_pos + 6], list(NEW_SIBLINGS))
+        self.assertEqual(names[docs_pos + 6], "z-git-diff-summary")
+
+    def test_find_a_skill_requests_route_to_find_skills(self):
+        for text in ("find a skill for image search",
+                     "install a skill for pdf",
+                     "them skill cho x",
+                     "add a skill for pdf"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-find-skills", out)
+
+    def test_ui_design_requests_route_to_frontend_design(self):
+        for text in ("make the ui look distinctive", "visual design pass",
+                     "thiet ke giao dien"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-frontend-design", out)
+
+    def test_vietnamese_diacritics_fold_before_matching(self):
+        cases = (
+            ("thi\u1ebft k\u1ebf giao di\u1ec7n", "z-frontend-design"),
+            ("l\u00e0m game", "z-awesome-gamedev"),
+            ("t\u00ecm skill", "z-find-skills"),
+        )
+        for text, target in cases:
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF %s" % target, out)
+
+    def test_game_requests_route_to_gamedev(self):
+        for text in ("make a platformer game", "lam game",
+                     "add a shader to the player"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-awesome-gamedev", out)
+
+    def test_product_video_requests_route_to_shotcraft(self):
+        for text in ("create a product promo video",
+                     "build the promo in remotion"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-video-shotcraft", out)
+
+    def test_viral_video_requests_route_to_viral_studio(self):
+        for text in ("plan a tiktok short", "viral video script"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-viral-video-studio", out)
+
+    def test_a_feature_without_a_domain_word_stays(self):
+        _rc, out = run(["route", "--self", "z-brainstorming"], "add dark mode")
+        self.assertIn("STAY z-brainstorming", out)
+
+    def test_a_game_bug_report_still_routes_to_debugging(self):
+        # z-systematic-debugging sits earlier in the rule table, so its match
+        # wins over the game-domain words.
+        _rc, out = run(["route", "--self", "z-brainstorming"],
+                       "game crashes with traceback")
+        self.assertIn("HANDOFF z-systematic-debugging", out)
+
+    def test_two_domains_pick_the_higher_priority_rule(self):
+        # z-video-shotcraft is inserted before z-viral-video-studio, so a
+        # request naming both domains resolves deterministically.
+        _rc, out = run(["route", "--self", "z-brainstorming"],
+                       "promo video for a tiktok short")
+        self.assertIn("HANDOFF z-video-shotcraft", out)
+
+    def test_because_reasons_and_unchanged_suppress_sets(self):
+        probes = {
+            "z-find-skills": ("find a skill for image search",
+                              "the request asks to find or install a skill"),
+            "z-frontend-design": ("visual design pass",
+                                  "the request is a UI or visual design change"),
+            "z-awesome-gamedev": ("lam game",
+                                  "the request is game development work"),
+            "z-video-shotcraft": ("create a product promo video",
+                                  "the request is a product promo video"),
+            "z-viral-video-studio": ("plan a tiktok short",
+                                     "the request is a viral short video"),
+        }
+        for name, (request, why) in probes.items():
+            self.assertIn(name, handoff.BECAUSE)
+            _rc, out = run(["route", "--self", "z-brainstorming"], request)
+            self.assertIn("BECAUSE: %s" % why, out)
+        self.assertEqual(handoff.SUPPRESS_IF_FEATURE,
+                         {"z-doc-generator", "z-git-diff-summary"})
+        self.assertEqual(handoff.FEATURE_BOUNCE, {
+            "z-doc-generator", "z-git-diff-summary",
+            "z-requirements-code-audit", "z-systematic-debugging"})
+
+    def test_brainstorming_gained_the_five_exit_events(self):
+        expected = (
+            ("find-skill", "z-find-skills"),
+            ("ui-design", "z-frontend-design"),
+            ("game-dev", "z-awesome-gamedev"),
+            ("product-video", "z-video-shotcraft"),
+            ("viral-video", "z-viral-video-studio"),
+        )
+        exits = dict((event, target)
+                     for event, target, _why in handoff.EXITS["z-brainstorming"])
+        for event, target in expected:
+            self.assertEqual(exits.get(event), target)
+            rc, out = run(["next", "--self", "z-brainstorming", "--event", event])
+            self.assertEqual(rc, 0)
+            self.assertIn("HANDOFF %s" % target, out)
+            self.assertIn("RESULT next action=handoff name=%s" % target, out)
+
+    def test_each_new_skill_exits_by_design_implement_and_bug(self):
+        targets = {"design": "z-brainstorming", "implement": "z-dev-team",
+                   "bug": "z-systematic-debugging"}
+        for name in NEW_SIBLINGS:
+            exits = dict((event, target)
+                         for event, target, _why in handoff.EXITS.get(name, ()))
+            self.assertEqual(exits, targets, name)
+            line = handoff.exits_line(name)
+            for event, target in sorted(exits.items()):
+                self.assertIn("%s=%s" % (event, target), line, name)
+        rc, out = run(["next", "--self", "z-awesome-gamedev", "--event", "implement"])
+        self.assertEqual(rc, 0)
+        self.assertIn("HANDOFF z-dev-team", out)
+        self.assertIn("RESULT next action=handoff name=z-dev-team", out)
+        _rc, out = run(["next", "--self", "z-video-shotcraft", "--event", "design"])
+        self.assertIn("HANDOFF z-brainstorming", out)
+        _rc, out = run(["next", "--self", "z-viral-video-studio", "--event", "bug"])
+        self.assertIn("HANDOFF z-systematic-debugging", out)
+
+    def test_vendored_copies_are_byte_identical_after_sh_sync_sh(self):
+        # The slice runs `sh _shared/sync.sh` from z-skills/; the 8 vendored
+        # handoff.py copies must stay byte-identical to _shared/handoff.py.
+        root = os.path.join(HERE, "..", "..")
+        proc = subprocess.run(
+            "sh _shared/sync.sh", shell=True, cwd=root,
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(HERE, "..", "handoff.py"), "rb") as fh:
+            body = fh.read()
+        for name in ("z-brainstorming", "z-dev-team", "z-doc-generator",
+                     "z-git-diff-summary", "z-idea-to-spec",
+                     "z-requirements-code-audit", "z-systematic-debugging",
+                     "z-writing-plans"):
+            path = os.path.join(root, name, "scripts", "handoff.py")
+            with open(path, "rb") as fh:
+                self.assertEqual(fh.read(), body, name)
+
+    def test_ring_has_twelve_members(self):
+        self.assertEqual(len(handoff.RING), 12)
+        for name in NEW_SIBLINGS:
+            self.assertIn(name, handoff.RING)
+
+    def test_brainstorming_can_call_each_new_sibling(self):
+        for name in NEW_SIBLINGS:
+            with self.subTest(name=name):
+                rc, out = run(["call", "--self", "z-brainstorming", "--to", name], "")
+                self.assertEqual(rc, 0)
+                self.assertIn("HANDOFF %s" % name, out)
+                self.assertIn("FROM-LINE: From: z-brainstorming,%s" % name, out)
+
+    def test_idea_to_spec_still_cannot_call_new_siblings(self):
+        rc, out = run(["call", "--self", "z-idea-to-spec", "--to", "z-find-skills"])
+        self.assertEqual(rc, 2)
+        self.assertIn("RESULT call action=stop name=usage", out)
+
+    def test_max_chain_stays_three_and_cycle_refusal_intact(self):
+        self.assertEqual(handoff.MAX_CHAIN, 3)
+        _rc, out = run(
+            ["route", "--self", "z-find-skills"],
+            "From: z-brainstorming,z-dev-team\nmake a platformer game")
+        self.assertIn("STOP cap", out)
+        _rc, out = run(
+            ["call", "--self", "z-awesome-gamedev", "--to", "z-find-skills"],
+            "From: z-find-skills\n")
+        self.assertIn("STAY z-awesome-gamedev", out)
+        self.assertIn("already in this chain", out)
 
 
 if __name__ == "__main__":
