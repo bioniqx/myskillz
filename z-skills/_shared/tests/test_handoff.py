@@ -1297,6 +1297,7 @@ class SpecLintTests(unittest.TestCase):
 NEW_SIBLINGS = (
     "z-find-skills",
     "z-frontend-design",
+    "z-ui-ux-pro-max",
     "z-awesome-gamedev",
     "z-video-shotcraft",
     "z-viral-video-studio",
@@ -1306,17 +1307,17 @@ NEW_SIBLINGS = (
 class SiblingRouteTests(unittest.TestCase):
     """Every installed z-* sibling is a route, call, and exit target."""
 
-    def test_skills_lists_all_thirteen_folders(self):
-        self.assertEqual(len(handoff.SKILLS), 13)
+    def test_skills_lists_all_fourteen_folders(self):
+        self.assertEqual(len(handoff.SKILLS), 14)
         for name in NEW_SIBLINGS:
             self.assertIn(name, handoff.SKILLS)
 
     def test_route_rules_sit_between_docs_and_diff_summary(self):
         names = [name for name, _rx in handoff.ROUTE_RULES]
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(names), 13)
         docs_pos = names.index("z-doc-generator")
-        self.assertEqual(names[docs_pos + 1:docs_pos + 6], list(NEW_SIBLINGS))
-        self.assertEqual(names[docs_pos + 6], "z-git-diff-summary")
+        self.assertEqual(names[docs_pos + 1:docs_pos + 7], list(NEW_SIBLINGS))
+        self.assertEqual(names[docs_pos + 7], "z-git-diff-summary")
 
     def test_find_a_skill_requests_route_to_find_skills(self):
         for text in ("find a skill for image search",
@@ -1333,6 +1334,23 @@ class SiblingRouteTests(unittest.TestCase):
             with self.subTest(text=text):
                 _rc, out = run(["route", "--self", "z-brainstorming"], text)
                 self.assertIn("HANDOFF z-frontend-design", out)
+
+    def test_ui_ux_system_requests_route_to_ui_ux_pro_max(self):
+        for text in ("set up a design system for the dashboard",
+                     "ux audit of the checkout flow",
+                     "pick the typography and color palette",
+                     "review the accessibility of the settings page",
+                     "he thong thiet ke cho dashboard"):
+            with self.subTest(text=text):
+                _rc, out = run(["route", "--self", "z-brainstorming"], text)
+                self.assertIn("HANDOFF z-ui-ux-pro-max", out)
+
+    def test_frontend_design_still_wins_for_its_own_phrases(self):
+        # z-frontend-design sits before z-ui-ux-pro-max in the rule table.
+        for text in ("make the ui look distinctive", "visual design pass",
+                     "thiet ke giao dien"):
+            _rc, out = run(["route", "--self", "z-brainstorming"], text)
+            self.assertIn("HANDOFF z-frontend-design", out)
 
     def test_vietnamese_diacritics_fold_before_matching(self):
         cases = (
@@ -1389,6 +1407,9 @@ class SiblingRouteTests(unittest.TestCase):
                               "the request asks to find or install a skill"),
             "z-frontend-design": ("visual design pass",
                                   "the request is a UI or visual design change"),
+            "z-ui-ux-pro-max": ("set up a design system for the dashboard",
+                                "the request is UI/UX system work: design systems, "
+                                "typography, accessibility, or ux review"),
             "z-awesome-gamedev": ("lam game",
                                   "the request is game development work"),
             "z-video-shotcraft": ("create a product promo video",
@@ -1406,10 +1427,11 @@ class SiblingRouteTests(unittest.TestCase):
             "z-doc-generator", "z-git-diff-summary",
             "z-requirements-code-audit", "z-systematic-debugging"})
 
-    def test_brainstorming_gained_the_five_exit_events(self):
+    def test_brainstorming_gained_the_six_exit_events(self):
         expected = (
             ("find-skill", "z-find-skills"),
             ("ui-design", "z-frontend-design"),
+            ("ui-ux", "z-ui-ux-pro-max"),
             ("game-dev", "z-awesome-gamedev"),
             ("product-video", "z-video-shotcraft"),
             ("viral-video", "z-viral-video-studio"),
@@ -1460,8 +1482,8 @@ class SiblingRouteTests(unittest.TestCase):
             with open(path, "rb") as fh:
                 self.assertEqual(fh.read(), body, name)
 
-    def test_ring_has_twelve_members(self):
-        self.assertEqual(len(handoff.RING), 12)
+    def test_ring_has_thirteen_members(self):
+        self.assertEqual(len(handoff.RING), 13)
         for name in NEW_SIBLINGS:
             self.assertIn(name, handoff.RING)
 

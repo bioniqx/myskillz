@@ -62,6 +62,7 @@ SKILLS = (
     "z-awesome-gamedev",
     "z-video-shotcraft",
     "z-viral-video-studio",
+    "z-ui-ux-pro-max",
 )
 
 # Skills check.py send accepts as a brainstorming hand-off target.
@@ -148,6 +149,10 @@ ROUTE_RULES = (
     ("z-frontend-design", re.compile(
         r"\b(?:ui|visual|frontend) design\b|\bmake the ui\b|\bui look\b"
         r"|\bthiet ke giao dien\b|\bgiao dien\b")),
+    ("z-ui-ux-pro-max", re.compile(
+        r"\bdesign systems?\b|\bux (?:audit|guidelines?|review)\b|\bui ux\b"
+        r"|\btypography\b|\bfont pairings?\b|\bcolor palettes?\b"
+        r"|\bresponsive layout\b|\baccessib\w+\b|he thong thiet ke")),
     ("z-awesome-gamedev", re.compile(
         r"\b(?:make|build|create|lam|choi) (?:a |an |mot )?(?:[\w-]+ )?games?\b"
         r"|\bgames? dev(?:elopment)?\b|\bplatformer\b|\bshader\b|\bsprite\b"
@@ -175,6 +180,7 @@ BECAUSE = {
     "z-doc-generator": "the request asks for documentation of existing code",
     "z-find-skills": "the request asks to find or install a skill",
     "z-frontend-design": "the request is a UI or visual design change",
+    "z-ui-ux-pro-max": "the request is UI/UX system work: design systems, typography, accessibility, or ux review",
     "z-awesome-gamedev": "the request is game development work",
     "z-video-shotcraft": "the request is a product promo video",
     "z-viral-video-studio": "the request is a viral short video",
@@ -204,6 +210,7 @@ EXITS = {
         ("commit-message", "z-git-diff-summary", "the user wants a commit or PR message"),
         ("find-skill", "z-find-skills", "the user wants to find or install a sibling skill"),
         ("ui-design", "z-frontend-design", "the request is a UI or visual design pass"),
+        ("ui-ux", "z-ui-ux-pro-max", "the request is UI/UX system work"),
         ("game-dev", "z-awesome-gamedev", "the request is game development work"),
         ("product-video", "z-video-shotcraft", "the request is a product promo video"),
         ("viral-video", "z-viral-video-studio", "the request is a viral short video"),
@@ -249,6 +256,11 @@ EXITS = {
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
         ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
     ),
+    "z-ui-ux-pro-max": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
     "z-awesome-gamedev": (
         ("design", "z-brainstorming", "the approach is not settled"),
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
@@ -281,6 +293,7 @@ RING = (
     "z-awesome-gamedev",
     "z-video-shotcraft",
     "z-viral-video-studio",
+    "z-ui-ux-pro-max",
 )
 
 # Direct Agent dispatch. The agent file holds the rules. prompt is the user
