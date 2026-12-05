@@ -1,9 +1,0 @@
-# Codex skill UI metadata — schema: skill-creator references/openai_yaml.md.
-# Read by the Codex harness (not the agent); Claude Code reads SKILL.md frontmatter instead.
-interface:
-  display_name: "Video Shotcraft"
-  short_description: "Production workflow to create cinematic product promo videos using real pages and shot recipe cards"
-  icon_small: "./assets/brand/logo-mark.svg"
-  icon_large: "./assets/brand/logo-lockup.svg"
-  brand_color: "#D3923C"
-  default_prompt: "Use $video-shotcraft to turn my frontend project into a product promo video."
