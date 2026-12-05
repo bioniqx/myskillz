@@ -57,6 +57,11 @@ SKILLS = (
     "z-writing-plans",
     "z-dev-team",
     "z-brainstorming",
+    "z-find-skills",
+    "z-frontend-design",
+    "z-awesome-gamedev",
+    "z-video-shotcraft",
+    "z-viral-video-studio",
 )
 
 # Skills check.py send accepts as a brainstorming hand-off target.
@@ -137,6 +142,22 @@ ROUTE_RULES = (
     ("z-doc-generator", re.compile(
         r"\b(write|update|draft) (the |a )?(readme|api reference|api docs|user guide|onboarding guide)\b"
         r"|\b(document (this|the) (repo|code|codebase|project)|write docs)\b")),
+    ("z-find-skills", re.compile(
+        r"\b(?:find|install|add|them|tim) (?:a |the |mot )?skills?\b"
+        r"|\bskill (?:cho|for) \w+")),
+    ("z-frontend-design", re.compile(
+        r"\b(?:ui|visual|frontend) design\b|\bmake the ui\b|\bui look\b"
+        r"|\bthiet ke giao dien\b|\bgiao dien\b")),
+    ("z-awesome-gamedev", re.compile(
+        r"\b(?:make|build|create|lam|choi) (?:a |an |mot )?(?:[\w-]+ )?games?\b"
+        r"|\bgames? dev(?:elopment)?\b|\bplatformer\b|\bshader\b|\bsprite\b"
+        r"|\bgameplay\b|\bnpc\b")),
+    ("z-video-shotcraft", re.compile(
+        r"\bpromo video\b|\bproduct (?:promo|video)\b|\bremotion\b"
+        r"|\bshot recipe\b|\binto a video\b")),
+    ("z-viral-video-studio", re.compile(
+        r"\btiktok\b|\byoutube shorts?\b|\bviral video\b|\bvideo script\b"
+        r"|\bthumbnail\b")),
     ("z-git-diff-summary", re.compile(
         r"\b(commit message|pr message|pull request message|what did this branch|"
         r"summarize (the |this )?branch|tom tat thay doi|so sanh voi main)\b")),
@@ -152,6 +173,11 @@ BECAUSE = {
     "z-systematic-debugging": "the request is a bug, failing test, or unexpected behavior",
     "z-requirements-code-audit": "the request asks whether the code matches a spec",
     "z-doc-generator": "the request asks for documentation of existing code",
+    "z-find-skills": "the request asks to find or install a skill",
+    "z-frontend-design": "the request is a UI or visual design change",
+    "z-awesome-gamedev": "the request is game development work",
+    "z-video-shotcraft": "the request is a product promo video",
+    "z-viral-video-studio": "the request is a viral short video",
     "z-git-diff-summary": "the request asks for a branch summary or a commit message",
     "z-writing-plans": "an approved design needs an implementation plan",
     "z-dev-team": "an approved plan needs implementation",
@@ -176,6 +202,11 @@ EXITS = {
         ("architectural-approved", "z-writing-plans", "the architectural design was approved"),
         ("bounded-large", "z-dev-team", "the approved change needs more than 3 files or parallel slices"),
         ("commit-message", "z-git-diff-summary", "the user wants a commit or PR message"),
+        ("find-skill", "z-find-skills", "the user wants to find or install a sibling skill"),
+        ("ui-design", "z-frontend-design", "the request is a UI or visual design pass"),
+        ("game-dev", "z-awesome-gamedev", "the request is game development work"),
+        ("product-video", "z-video-shotcraft", "the request is a product promo video"),
+        ("viral-video", "z-viral-video-studio", "the request is a viral short video"),
     ),
     "z-writing-plans": (
         ("plan-ready", "z-dev-team", "the plan is assembled and the user wants it implemented"),
@@ -208,6 +239,31 @@ EXITS = {
         ("bug", "z-systematic-debugging", "the diff review found a regression to investigate"),
         ("implement", "z-dev-team", "the user wants the reviewed changes built or fixed"),
     ),
+    "z-find-skills": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
+    "z-frontend-design": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
+    "z-awesome-gamedev": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
+    "z-video-shotcraft": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
+    "z-viral-video-studio": (
+        ("design", "z-brainstorming", "the approach is not settled"),
+        ("implement", "z-dev-team", "the design is settled and the work is implementation"),
+        ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
+    ),
 }
 
 # The seven skills that may call each other and borrow each other's agents.
@@ -220,6 +276,11 @@ RING = (
     "z-requirements-code-audit",
     "z-systematic-debugging",
     "z-writing-plans",
+    "z-find-skills",
+    "z-frontend-design",
+    "z-awesome-gamedev",
+    "z-video-shotcraft",
+    "z-viral-video-studio",
 )
 
 # Direct Agent dispatch. The agent file holds the rules. prompt is the user
