@@ -23,9 +23,15 @@ working - never hardcode one provider or one harness.
   `_shared/tests/` (the only test suite for this folder).
 - `docs/` - `skill-criteria.md` (mandatory gate, below), `GLM_CODING_PROTOCOL_EN.md` (the coding
   protocol the target models must follow - read before changing skill-body rules), `plans/`, `specs/`.
-- Installers: `install-zcode.sh` (skills + agents + commands into `~/.zcode`, tracked by a manifest)
-  and `install-dsh.sh` (skills into the dsh home; dsh discovers only a root `SKILL.md` and requires
-  a kebab-case `name` plus a non-empty `description`).
+- Installers: `install-zcode.sh` (skills + agents + commands into `~/.zcode`, tracked by a manifest),
+  `install-dsh.sh` (skills into the dsh home; dsh discovers only a root `SKILL.md` and requires
+  a kebab-case `name` plus a non-empty `description`), `install-opencode.sh` (skills into
+  `~/.config/opencode/skills`; OpenCode v2 treats each top-level folder with a root `SKILL.md` as
+  one skill whose ID is the folder name, and also scans `~/.claude/skills` and `~/.agents/skills`),
+  and `install-hermes.sh` (skills into `$HERMES_HOME/skills`, else `~/.hermes/skills`; Hermes scans
+  the root recursively, so nested SKILL.md files load as standalone skills, dedups by frontmatter
+  name first-wins, truncates names at 64 and catalog descriptions at 1024, and refreshes its
+  catalog within ~30s of a change - no restart).
 
 ## Vendored scripts (architecture boundary)
 
