@@ -64,6 +64,17 @@ class InstallHermesTests(unittest.TestCase):
         text = self.read_skill_md(copy_root, folder)
         self.write_skill_md(copy_root, folder, text.replace("---\n", "---\n" + line, 1))
 
+    def set_sticky_profile(self, name, live=True):
+        # A bare `hermes` follows <root>/active_profile; a live profile lives at
+        # <root>/profiles/<name>.
+        root = os.path.join(self.home, ".hermes")
+        os.makedirs(root, exist_ok=True)
+        with open(os.path.join(root, "active_profile"), "w", encoding="utf-8") as fh:
+            fh.write(name + "\n")
+        if live:
+            os.makedirs(os.path.join(root, "profiles", name), exist_ok=True)
+        return root
+
     def test_dry_run_writes_nothing(self):
         r = self.run_install("--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -116,6 +127,55 @@ class InstallHermesTests(unittest.TestCase):
         r = self.run_install(hermes_home=by_env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(os.path.isfile(os.path.join(by_env, "skills", "z-brainstorming", "SKILL.md")))
+        self.assertFalse(os.path.exists(self.target()))
+
+    def test_sticky_active_profile_is_followed(self):
+        # A bare `hermes` follows <root>/active_profile (hermes_cli.main
+        # ._apply_profile_override), so `hermes skills install` lands in that profile.
+        # The installer installs where that profile reads: <root>/profiles/<name>/skills.
+        root = self.set_sticky_profile("work")
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(root, "profiles", "work", "skills",
+                                                     "z-brainstorming", "SKILL.md")))
+        self.assertFalse(os.path.exists(self.target()))
+        self.assertIn("profile: work", r.stdout)
+
+    def test_sticky_default_profile_uses_the_root(self):
+        root = self.set_sticky_profile("default")
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(root, "skills", "z-brainstorming", "SKILL.md")))
+        self.assertNotIn("profile:", r.stdout)
+
+    def test_missing_sticky_profile_fails_like_the_cli(self):
+        # `hermes` refuses to run when the saved profile is gone. Installing into the
+        # default profile instead would hide the skills from the user, so fail the same
+        # way, with the same remedy, and write nothing.
+        self.set_sticky_profile("ghost", live=False)
+        r = self.run_install()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("'ghost' no longer exists", r.stderr)
+        self.assertIn("hermes profile use default", r.stderr)
+        self.assertEqual(os.listdir(os.path.join(self.home, ".hermes")), ["active_profile"])
+
+    def test_hermes_home_pointing_at_a_profile_dir_is_trusted(self):
+        # The CLI trusts $HERMES_HOME as soon as its parent dir is named profiles/, even
+        # while another profile is sticky; so does the installer.
+        by_env = os.path.join(self.home, "envroot", "profiles", "alt")
+        self.set_sticky_profile("work")
+        r = self.run_install(hermes_home=by_env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(by_env, "skills", "z-brainstorming", "SKILL.md")))
+
+    def test_root_level_hermes_home_still_reads_the_sticky_profile(self):
+        # $HERMES_HOME pointing at the hermes root (not at a profile dir) does not pin
+        # the default profile: the CLI still reads active_profile under that root.
+        root = self.set_sticky_profile("work")
+        r = self.run_install(hermes_home=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(root, "profiles", "work", "skills",
+                                                     "z-brainstorming", "SKILL.md")))
         self.assertFalse(os.path.exists(self.target()))
 
     def test_missing_frontmatter_name_warns_and_installs(self):
@@ -186,9 +246,20 @@ class InstallHermesTests(unittest.TestCase):
         self.assertIn("64", r.stderr)
         self.assertTrue(os.path.isfile(self.target("z-idea-to-spec", "SKILL.md")))
 
+    def test_index_description_limit_is_reported(self):
+        # The system-prompt skill index clips each description to 60 chars by default
+        # (skills.index_desc_limit, 60..1024). Trigger words past that cut are never
+        # shown to the model, so the preflight reports how many skills are affected.
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("60 chars", r.stderr)
+        self.assertIn("index_desc_limit", r.stderr)
+        self.assertIn("of %d z- skills are longer" % len(SKILLS), r.stderr)
+
     def test_duplicate_names_are_rejected_before_any_copy(self):
-        # Hermes keeps the first of two same-name skills (first-wins), so a duplicate
-        # name would silently hide one of ours: hard error.
+        # Two different skills under one root that share a name are ambiguous in Hermes
+        # (resolve_skill_catalog). With name == folder name, as in this tree, neither
+        # copy can be disambiguated by path, so neither loads: hard error.
         copy_root = self.copied_tree()
         other = self.read_skill_md(copy_root, "z-idea-to-spec")
         theirs = re.search(r"(?m)^name:[ \t]*(.+)$", other).group(1).strip()
@@ -198,18 +269,63 @@ class InstallHermesTests(unittest.TestCase):
         r = self.run_install(root=copy_root)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("duplicate", r.stderr)
+        self.assertIn("ambiguous", r.stderr)
         self.assertIn(theirs, r.stderr)
         self.assertEqual(os.listdir(self.home), ["tree"])
 
     def test_nested_skill_md_duplicate_is_rejected(self):
         # z-awesome-gamedev ships nested SKILL.md files and Hermes discovers them as
-        # standalone skills, so a nested name colliding with a top-level one hides the
-        # loser exactly like a top-level duplicate: hard error.
+        # standalone skills, so a nested name colliding with a top-level one makes the
+        # bare name ambiguous; the root-level z- copy is the one left unloadable.
         copy_root = self.copied_tree()
         nested_dir = os.path.join(copy_root, "z-find-skills", "skills", "disciplines", "z-twin")
         os.makedirs(nested_dir)
         with open(os.path.join(nested_dir, "SKILL.md"), "w", encoding="utf-8") as fh:
             fh.write("---\nname: z-brainstorming\ndescription: nested twin\n---\nbody\n")
+        r = self.run_install(root=copy_root)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("nested", r.stderr)
+        self.assertIn("z-brainstorming", r.stderr)
+        self.assertIn("root-level", r.stderr)
+        self.assertEqual(os.listdir(self.home), ["tree"])
+
+    def test_skill_md_inside_a_support_dir_is_not_a_duplicate(self):
+        # iter_skill_index_files never descends into references/ templates/ assets/
+        # scripts/ of a folder that holds a SKILL.md: a SKILL.md there is payload,
+        # not a second skill.
+        copy_root = self.copied_tree()
+        ref = os.path.join(copy_root, "z-find-skills", "references", "sample")
+        os.makedirs(ref)
+        with open(os.path.join(ref, "SKILL.md"), "w", encoding="utf-8") as fh:
+            fh.write("---\nname: z-brainstorming\ndescription: sample reference\n---\n")
+        r = self.run_install(root=copy_root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("duplicate", r.stderr)
+        self.assertTrue(os.path.isfile(self.target("z-find-skills", "SKILL.md")))
+
+    def test_declared_name_differs_from_folder_warns(self):
+        # Hermes lists, loads and slash-invokes a skill by its declared name, not by
+        # its folder (ZCode uses the folder), so a differing name changes what the
+        # user types and what the model loads.
+        copy_root = self.copied_tree()
+        text = self.read_skill_md(copy_root, "z-idea-to-spec")
+        self.write_skill_md(copy_root, "z-idea-to-spec",
+                            re.sub(r"(?m)^name:.*\n", "name: idea-spec\n", text, count=1))
+        r = self.run_install(root=copy_root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("z-idea-to-spec declares name 'idea-spec'", r.stderr)
+        self.assertIn("/idea-spec", r.stderr)
+        self.assertTrue(os.path.isfile(self.target("z-idea-to-spec", "SKILL.md")))
+
+    def test_nested_folder_named_like_a_top_level_skill_is_rejected(self):
+        # resolve_skill_catalog keys every candidate by folder name too, so a nested
+        # skill whose FOLDER carries a top-level skill's name is as ambiguous as one
+        # that declares it.
+        copy_root = self.copied_tree()
+        nested_dir = os.path.join(copy_root, "z-find-skills", "bundles", "z-brainstorming")
+        os.makedirs(nested_dir)
+        with open(os.path.join(nested_dir, "SKILL.md"), "w", encoding="utf-8") as fh:
+            fh.write("---\nname: z-other-skill\ndescription: nested twin\n---\nbody\n")
         r = self.run_install(root=copy_root)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("nested", r.stderr)
@@ -266,9 +382,9 @@ class InstallHermesTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.target("z-brainstorming", "SKILL.md")))
 
     def test_name_clash_with_existing_target_skill_warns(self):
-        # First-wins dedup is by frontmatter name across everything Hermes scans, so a
-        # same-name skill already under the skills root (here a category bundle) hides
-        # one of the two copies; warn and leave the foreign skill alone.
+        # Two different skills under one root that share a name are ambiguous in Hermes;
+        # a root-level copy cannot be disambiguated by path, so ours is the one that
+        # stops loading by name. Warn and leave the foreign skill alone.
         clash_dir = self.target("creative", "their-skill")
         os.makedirs(clash_dir)
         with open(os.path.join(clash_dir, "SKILL.md"), "w", encoding="utf-8") as fh:
@@ -276,9 +392,33 @@ class InstallHermesTests(unittest.TestCase):
         r = self.run_install()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("WARN: clash: " + os.path.join(clash_dir, "SKILL.md"), r.stdout)
+        self.assertIn("stops loading by name", r.stdout)
         with open(os.path.join(clash_dir, "SKILL.md"), encoding="utf-8") as fh:
             self.assertIn("someone else's copy", fh.read())
         self.assertTrue(os.path.isfile(self.target("z-brainstorming", "SKILL.md")))
+
+    def test_clash_by_directory_name_warns(self):
+        # resolve_skill_catalog keys every candidate by declared name, folder name and
+        # relative path, so a foreign skill whose FOLDER carries our name is just as
+        # ambiguous as one that declares it.
+        clash_dir = self.target("creative", "z-brainstorming")
+        os.makedirs(clash_dir)
+        with open(os.path.join(clash_dir, "SKILL.md"), "w", encoding="utf-8") as fh:
+            fh.write("---\nname: their-skill\ndescription: someone else's copy\n---\n")
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WARN: clash: " + os.path.join(clash_dir, "SKILL.md"), r.stdout)
+
+    def test_byte_identical_copy_is_not_a_clash(self):
+        # Identical copies of one skill under a root resolve to the shallowest path
+        # (ours), so Hermes sees no ambiguity and nothing is warned.
+        clash_dir = self.target("creative", "z-brainstorming")
+        os.makedirs(clash_dir)
+        shutil.copy(os.path.join(GLM_ROOT, "z-brainstorming", "SKILL.md"),
+                    os.path.join(clash_dir, "SKILL.md"))
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("WARN: clash:", r.stdout)
 
     def test_rerun_is_idempotent_and_replaces_changed_files(self):
         self.assertEqual(self.run_install().returncode, 0)
@@ -299,6 +439,13 @@ class InstallHermesTests(unittest.TestCase):
         self.assertIn("    SKILL.md\n", out)
         self.assertIn("  " + self.target("z-brainstorming") + "/", out)
         self.assertIn("files in %d skill folders" % len(SKILLS), out)
+
+    def test_final_message_states_reload_index_limit_and_agent_writes(self):
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("/reload skills", r.stdout)
+        self.assertIn("60 chars", r.stdout)
+        self.assertIn("overwrites such edits", r.stdout)
 
     def test_missing_home_is_rejected(self):
         r = self.run_install(with_home=False)

@@ -28,10 +28,12 @@ working - never hardcode one provider or one harness.
   a kebab-case `name` plus a non-empty `description`), `install-opencode.sh` (skills into
   `~/.config/opencode/skills`; OpenCode v2 treats each top-level folder with a root `SKILL.md` as
   one skill whose ID is the folder name, and also scans `~/.claude/skills` and `~/.agents/skills`),
-  and `install-hermes.sh` (skills into `$HERMES_HOME/skills`, else `~/.hermes/skills`; Hermes scans
-  the root recursively, so nested SKILL.md files load as standalone skills, dedups by frontmatter
-  name first-wins, truncates names at 64 and catalog descriptions at 1024, and refreshes its
-  catalog within ~30s of a change - no restart).
+  and `install-hermes.sh` (skills into `<hermes-home>/skills`, with the home resolved the way a bare
+  `hermes` does: `--home`, else `$HERMES_HOME`, else the sticky `active_profile`, else `~/.hermes`;
+  Hermes scans the root recursively, so nested SKILL.md files load as standalone skills, refuses a
+  name shared by two skills under one root, truncates names at 64, caps catalog descriptions at 1024
+  and clips them to 60 chars in the system-prompt index by default; rules checked against upstream
+  v0.23.6).
 
 ## Vendored scripts (architecture boundary)
 
