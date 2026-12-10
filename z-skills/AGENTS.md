@@ -23,9 +23,17 @@ working - never hardcode one provider or one harness.
   `_shared/tests/` (the only test suite for this folder).
 - `docs/` - `skill-criteria.md` (mandatory gate, below), `GLM_CODING_PROTOCOL_EN.md` (the coding
   protocol the target models must follow - read before changing skill-body rules), `plans/`, `specs/`.
-- Installers: `install-zcode.sh` (skills + agents + commands into `~/.zcode`, tracked by a manifest)
-  and `install-dsh.sh` (skills into the dsh home; dsh discovers only a root `SKILL.md` and requires
-  a kebab-case `name` plus a non-empty `description`).
+- Installers: `install-zcode.sh` (skills + agents + commands into `~/.zcode`, tracked by a manifest),
+  `install-dsh.sh` (skills into the dsh home; dsh discovers only a root `SKILL.md` and requires
+  a kebab-case `name` plus a non-empty `description`), `install-opencode.sh` (skills into
+  `~/.config/opencode/skills`; OpenCode v2 treats each top-level folder with a root `SKILL.md` as
+  one skill whose ID is the folder name, and also scans `~/.claude/skills` and `~/.agents/skills`),
+  and `install-hermes.sh` (skills into `<hermes-home>/skills`, with the home resolved the way a bare
+  `hermes` does: `--home`, else `$HERMES_HOME`, else the sticky `active_profile`, else `~/.hermes`;
+  Hermes scans the root recursively, so nested SKILL.md files load as standalone skills, refuses a
+  name shared by two skills under one root, truncates names at 64, caps catalog descriptions at 1024
+  and clips them to 60 chars in the system-prompt index by default; rules checked against upstream
+  v0.23.6).
 
 ## Vendored scripts (architecture boundary)
 
