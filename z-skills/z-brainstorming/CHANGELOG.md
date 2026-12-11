@@ -1,3 +1,26 @@
+# 10.19 (from 10.18) — 2026-12-11: done means the real check passed, in every mode
+
+FAST could end a coding task on a sentence. `fast-done` checked the two note
+files and committed, so "After those tests pass" was only a promise, and a
+run could close on "not verified". SLOW already had the machine gate. Both
+modes share it now.
+
+- `fast-done --check <cmd>` runs the check before it stages anything and
+  commits nothing when the check is missing, fails or cannot run (`FAIL
+  check`). A path that is clean or already committed needs no check.
+- Every FAST NEXT line ends with `fast-done --check <the command that proves
+  the change works for real: the test command, and the app, CLI or page when
+  the change has one>` and one sentence: written code is not done until that
+  check passed in this session; one that fails or cannot run means NOT DONE.
+- SLOW prints the same check text and the same sentence in its `slow-done`
+  ending. Nothing else in its output changes.
+- The check is the command that proves the change works (the tests, and the
+  real entry point when there is one), not a green full suite: a failure
+  outside the change is reported separately.
+
+z-dev-team: unchanged. Its `finish` still prints the `fast-done` command; a
+path still dirty there gets the gate repair line.
+
 # 10.18 (from 10.17) — 2026-12-11: FAST decides and never waits for a design approval
 
 FAST is the default, but it stopped for a design approval whenever a request

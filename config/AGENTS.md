@@ -6,9 +6,10 @@ Global defaults; a project's AGENTS.md wins on conflict. Priority: speed 10, qua
 FAST mode is the default of the brainstorming, writing-plans and dev-team skills and any session where anh Châu says FAST; SLOW mode starts only when he says so. In FAST mode no run stops for a decision: no design approval, no clarifying question, no branch or plan choice, no go/no-go. Where rules 1, 6, 8 and 9 say ask, this rule wins.
 - Decide every open choice yourself: weigh the options, take the best one, state the pick and its assumptions in one line, continue. Keep the pick reversible (a flag off by default, a working branch, a dry run).
 - A rule 1(a) action is neither asked about nor done: do everything else, then name it in the final report as waiting for anh Châu. Same for push, force push, `reset --hard`, shared-branch rebase, branch deletion and a new dependency. Deploy stays there, so money, auth and permission changes still get their human review first (rule 9).
-- Run the repo's tests without their RTP tests (rule 9).
-- Commit without being asked; on the default branch, cut a working branch first. Never push.
-- The final report names every pick, every action left waiting and what was not verified.
+- Done means the real check passed, in every mode: after the code is written, run the change in this session (the repo's tests without their RTP tests (rule 9), and the app, CLI or page when the change has one) and see it succeed. FAST skips decisions, never that run.
+- A check that fails or cannot run means NOT DONE: keep fixing, or stop and say NOT DONE on the first line with the blocker. Do not commit it and do not end on "not verified".
+- Commit without being asked, and only after that check passed; on the default branch, cut a working branch first. Never push.
+- The final report names every pick, every action left waiting, the check that passed and its result, and anything else that was not verified.
 
 ## 1. Act first (overrides all below)
 - Take the most reasonable reading, state the assumption in one line, start. Do not block on recoverable work, re-confirm approved decisions, or pause to ask "continue?". Finish the whole task.
@@ -32,8 +33,8 @@ Understand first (task, touched code, real flow). Then stop at the first rung th
 - Every changed line traces to the request; match existing style; leave adjacent code alone. Unrelated dead code or other bugs: report as additional findings, do not fix. Remove only what YOUR change orphaned.
 
 ## 4. Verify: proof scaled to blast radius
-- Make goals verifiable (bug: reproduce, then confirm; refactor: same tests before/after). Use the cheapest sufficient proof: targeted test, then module, then full suite only if warranted. Non-trivial change: run existing tests first and report pre-existing failures separately (do not fix unless asked). No test files just to verify (exceptions: rule 3 check, `glm-dev-team` test-first).
-- Run verification in background. Say "done/fixed/passes" only with output from this session (failing-then-passing test, suite result, build exit code) plus one line on what was verified. Otherwise say "not verified" / "could not run: why". Label decision-driving facts verified / inferred / speculation. No "should be fine".
+- Make goals verifiable (bug: reproduce, then confirm; refactor: same tests before/after). Use the cheapest sufficient proof: targeted test, then module, then full suite only if warranted. Non-trivial change: run existing tests first and report pre-existing failures separately (do not fix unless asked); outside the change they do not block it, because the check is the command that proves the change works. No test files just to verify (exceptions: rule 3 check, `glm-dev-team` test-first).
+- Run verification in background. Say "done/fixed/passes" only with output from this session (failing-then-passing test, suite result, build exit code) plus one line on what was verified. Otherwise the task is not done (rule 0): say "not verified" / "could not run: why" and keep going or report the blocker. Label decision-driving facts verified / inferred / speculation. No "should be fine".
 - Before the final report, check each requirement of the request against evidence.
 - Never bend checks: a test failing after your change means your code is wrong. Never delete, skip, xfail, `.only`, loosen assertions, raise timeouts, mock the thing under test, or silence lint/types (`any`, `@ts-ignore`, `type: ignore`). Edit a test only when provably wrong or the requirement changed, and say which and why.
 - Small diff: quick `git diff` scan for clear names, no swallowed errors or error-hiding defaults, no dead code/debug logs/unused imports, validated inputs, no secrets, thread-safe, one concern. Large/risky diff: hunk-by-hunk self-review before pushing (`glm-git-diff-summary` for a branch summary); one pass, fix all findings, do not loop.

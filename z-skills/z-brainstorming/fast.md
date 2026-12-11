@@ -53,8 +53,13 @@ Do not weaken a test, a gate, or a footprint. The first WATCH is
 not another 120s poll.
 
 After `devteam finish` succeeds, commit from the repo root. Do not commit
-before that. Run `handoff.py fast-done --message-file <msg> --gitlab-file
-<note> -- <paths this task changed>`. Both files are English. `<msg>` is the
+before that. Written code is not done until the real check passed in this
+session; one that fails or cannot run means NOT DONE, so fix it or stop and
+say so. Run `handoff.py fast-done --check <the command that proves the change
+works for real: the test command, and the app, CLI or page when the change has
+one> --message-file <msg> --gitlab-file <note> -- <paths this task changed>`.
+`fast-done` runs that check and stages nothing when it is missing, fails or
+cannot run. Both files are English. `<msg>` is the
 git commit subject plus a short body. `<note>` is the GitLab description, 4
 to 8 lines: what changed, why, and how to tell it works. Show the printed
 `COMMIT` and `GITLAB` blocks in the chat, each in its own fence, so the user
