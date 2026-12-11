@@ -1409,6 +1409,11 @@ def read_pace(root):
     return parts[0]
 
 
+def fast_run_of(root):
+    """True when this run is a FAST one: the fast stamp, a live fast chain, or the fast pace file."""
+    return mode_stamp(root) == "fast" or _chain_mode_fast(root) or read_pace(root) == "fast"
+
+
 def quick_shape(s):
     """One source file plus its test, low risk. The RED/GREEN split stays for everything else."""
     files = s.get("files") or []
@@ -2112,8 +2117,7 @@ def cmd_init(a):
     prof = resolve_profile(a, plan)
     cli_profile = bool(getattr(a, "profile", None) or getattr(a, "spike", False)
                        or getattr(a, "fast", None) is not None)
-    fast_run = (mode_stamp(root) == "fast" or _chain_mode_fast(root)
-                or read_pace(root) == "fast")
+    fast_run = fast_run_of(root)
     if fast_run and not cli_profile and prof in ("turbo", "spike"):
         # The plan file used to say "fast mode" means spike. That drops tests.
         # FAST mode stays balanced unless start was given an explicit profile flag.
@@ -4305,14 +4309,15 @@ def checkpoint_killed(pending):
     return isinstance(pid, int) and not _pid_alive(pid)
 
 
-def blocked_hint(sid, slow):
-    """The one line printed under `BLOCKED <id>: <question>`. Under a slow stamp the
-    Conductor answers the lane itself: nobody is asked."""
-    if slow:
-        return (f"  -> SendMessage the {sid} agent the answer you decided yourself (read the code; one web "
-                f"lane for a load-bearing fact, generic terms only) in this same wake and it resumes in "
-                f"its worktree; under SLOW nobody is asked, so keep everything else running. An "
-                f"irreversible action is the one stop: say it in one line.")
+def blocked_hint(sid, slow, fast=False):
+    """The one line printed under `BLOCKED <id>: <question>`. Under a slow stamp or a
+    fast run the Conductor answers the lane itself: nobody is asked."""
+    if slow or fast:
+        how = ("read the code; one web lane for a load-bearing fact, generic terms only"
+               if slow else "from the plan and the code")
+        return (f"  -> SendMessage the {sid} agent the answer you decided yourself ({how}) in this same wake "
+                f"and it resumes in its worktree; under {'SLOW' if slow else 'FAST'} nobody is asked, so keep "
+                f"everything else running. An irreversible action is the one stop: say it in one line.")
     return (f"  → SendMessage the {sid} agent the answer (plan/contracts) and it resumes in its worktree; "
             f"if only the user can answer, ask now and keep everything else running.")
 
@@ -4348,7 +4353,7 @@ def cmd_next(a):
     for sid, note in blocked:
         clear_markers(root, sid)     # printed once; a still-blocked agent writes it again on its next stop
         out(f"BLOCKED {sid}: {note or '(no note in the report: read the last message of that agent)'}",
-            blocked_hint(sid, slow))
+            blocked_hint(sid, slow, fast_run_of(root)))
     if blocked:
         out("")
     if harvested:
@@ -4443,12 +4448,14 @@ def ensure_repo():
         out("GIT: created an empty first commit (an unborn HEAD cannot be branched)")
 
 
-def lint_stuck_hint(slow):
+def lint_stuck_hint(slow, fast=False):
     """Printed by `start` when the plan failed its lint three times in a row. Under a slow
-    stamp nobody is asked: the Conductor repairs the plan itself."""
+    stamp or a fast run nobody is asked: the Conductor repairs the plan itself."""
     if slow:
         return ("SLOW: nobody is asked. Fix plan.md from the lint lines above, or have z-team-leader "
                 "redo it in PLAN ADOPTION mode, then `start` again.")
+    if fast:
+        return "FAST: nobody is asked. Fix plan.md from the lint lines above, then `start` again."
     return "ASK the user"
 
 
@@ -4475,7 +4482,7 @@ def cmd_start(a):
         n += 1
         count_path.write_text(str(n), encoding="utf-8")
         if n >= 3:
-            out(lint_stuck_hint(mode_stamp(root) == "slow"))
+            out(lint_stuck_hint(mode_stamp(root) == "slow", fast_run_of(root)))
         else:
             out("Edit plan.md (or run `atoms <plan> --check`), then `start` again — attempt %d of 3" % n)
         return

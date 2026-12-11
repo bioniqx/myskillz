@@ -37,9 +37,9 @@ EOF
 `.brainstorm/drafts/chain.json` contains `"continue": true` and the handoff
 brought a plan, `devteam start` that plan. Do not ask whether to begin.
 A chain lives for the session that wrote it, one day at most; an older one
-is no chain. When that file also contains `"mode": "fast"`, do not ask a
-design, scope, or go/no-go question. Answer a `BLOCKED` lane from the plan
-and SendMessage
+is no chain. When that file also contains `"mode": "fast"`, nobody is asked:
+no design, scope, go/no-go, or blocking question. Answer a `BLOCKED` lane from
+the plan and the code and SendMessage
 it. If init refuses a dirty integration checkout, `git stash push -m z-fast`
 once and retry init once; if it still refuses, report that line and stop.
 Do not weaken a test, a gate, a footprint, or a review. Do not force-push,
@@ -169,6 +169,8 @@ Default profile is `balanced`. FAST mode stays `balanced`: one lite lane, tests 
    Under SLOW dispatch every lane the run needs, in waves of the printed cap. Quality is the oracle, not a wider wave.
    Under SLOW three stops stay, one line each: a second dirty-checkout refusal after one stash, agents installed this
    session, an irreversible action; everything else continues.
+   Under FAST nobody is asked either: decide each one from the plan and the code and `SendMessage` it in that same
+   wake; an irreversible step is the one stop.
 
 ### Phase 2 — the event loop (until the DAG is exhausted)
 
@@ -189,6 +191,7 @@ Act on each block, in the same turn:
 - `BLOCKED <id>: <question>` → `SendMessage` that agent the answer from plan/contracts (warm resume in
   its worktree); only the user can answer → ask **now**, keep everything else running.
   Under SLOW nobody is asked: decide that answer yourself and `SendMessage` it in this same wake.
+  Under FAST nobody is asked either: decide it the same way. The engine's line under `BLOCKED` names the mode.
 - `REJECTED` / `NOT READY` / `MERGE ERROR` → the slice stays in flight: `SendMessage` that agent the exact
   fix printed, `next` when it reports. `devteam retry <id>` (cold, fresh worktree, `--files …` to widen;
   the retry runs on the strong lane at max effort, except a PACE fast slice whose printed route stays lite) only when it can't be resumed — `TaskStop` a stuck one first.

@@ -11,9 +11,9 @@ export GIT_OPTIONAL_LOCKS=0
 skill_dir=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
 echo "date: $(date +%F)   cwd: $(pwd)"
 echo "skill_dir: $skill_dir"
-echo "gate: check.py send must print fail=0 before you show a message (R14)"
+echo "gate: check.py send must print fail=0 before you show a design message (R14). PACE direct, short and fast send none"
 echo "gate: open already ran route; ROUTE other than none is binding (R1)"
-echo "gate: no write outside .brainstorm/drafts/ until RESULT approve yes is printed (check.py approve --asked design, ask.py fast inside open, or under SLOW ask.py chain; a Width direct or Width short NEXT line is itself the approval)"
+echo "gate: no write outside .brainstorm/drafts/ until it is approved: RESULT approve yes (check.py approve --asked design, ask.py fast inside open, or under SLOW ask.py chain), or a PACE direct, short or fast NEXT line, or a Width direct or Width short NEXT line (each NEXT line is itself the approval)"
 
 # --- runtime: harness, caps ------------------------------------------------
 harness=unknown

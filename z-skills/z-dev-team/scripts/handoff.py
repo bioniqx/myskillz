@@ -110,6 +110,28 @@ def fast_slice_order(devteam_py):
         % devteam_py
     )
 
+
+# One sentence, printed at the end of every FAST brainstorming NEXT line.
+# "Do not ask" left an open design choice with no owner, so the skill body's
+# classify-ask-approve flow claimed it and the run stopped for a design
+# approval. FAST names the owner: the model, on what it read.
+FAST_DECIDES = (
+    "FAST decides, nobody is asked: a wish is a request to build, and a design "
+    "choice the request leaves open is yours. Weigh the options on what you "
+    "read, take the best one, and say the pick and its assumptions in one line "
+    "each. A money, auth or legal risk takes the safest option that still "
+    "delivers, named in the final report. On the default branch, cut a working "
+    "branch first: fast-done commits there and never pushes.")
+
+
+def _fast_upgrade(devteam):
+    """The way out of a too-small pace: the PACE fast route, in the same turn."""
+    return ("Only a change that outgrows this pace, or a wish instead of a "
+            "named edit, leaves it: that is neither a stop nor a misroute. "
+            "Take the PACE fast route in this same turn; it ends the same way "
+            "at fast-done. " + fast_slice_order(devteam))
+
+
 MAX_CHAIN = 3
 
 FEATURE_RE = re.compile(r"\b(add|build|implement|create|design)\b")
@@ -1435,27 +1457,31 @@ def _prelude(args, text):
         elif pace == "full":
             chunks.append("PRELUDE-SKIP ask.py missing\n")
             ask_code = 1
+        fast_pace = "MODE fast" in mode_out
         _print_block("".join(chunks))
-        print("PACE: %s" % pace)
+        # The skill keys its lane chain on `PACE: full` (R14). A FAST run prints
+        # its own label, so that chain cannot start under FAST.
+        print("PACE: %s" % ("fast" if fast_pace else pace))
         if ctx_code or ask_code:
             return ctx_code or ask_code, (
                 "NEXT: context or mode did not finish. Re-run open once. "
                 "Do not launch lanes.")
+        devteam = os.path.join(
+            _sibling_scripts(scripts, "z-dev-team"), "devteam.py")
+        decides = " " + FAST_DECIDES + " " + _fast_upgrade(devteam)
         if pace == "direct":
             nxt = ("NEXT: PACE direct. One obvious edit. Do not launch a lane. "
                    "Do not read fast.md. Do not write a spec. Do not call "
                    "z-writing-plans or z-dev-team. Implement the named "
                    "file, tests first, then stop. Do not re-run open."
-                   ) + _ship("After that test passes, and not before")
+                   ) + _ship("After that test passes, and not before") + decides
         elif pace == "short":
             nxt = ("NEXT: PACE short. Do not launch explorer or researcher. "
                    "Do not read fast.md. Do not write a multi-task plan. "
                    "Implement in this session, tests first, at most 3 files, "
                    "then stop. Do not re-run open."
-                   ) + _ship("After those tests pass, and not before")
-        elif "MODE fast" in mode_out:
-            devteam = os.path.join(
-                _sibling_scripts(scripts, "z-dev-team"), "devteam.py")
+                   ) + _ship("After those tests pass, and not before") + decides
+        elif fast_pace:
             print("DEVTEAM: python3 %s" % devteam)
             order = fast_slice_order(devteam)
             if fast_ran:
@@ -1465,14 +1491,14 @@ def _prelude(args, text):
                        "Three stops only, one line each: a second "
                        "dirty-checkout refusal after one stash, agents "
                        "installed this session, or an irreversible action. "
-                       ) + order + _HOLD
+                       ) + FAST_DECIDES + " " + order + _HOLD
             else:
                 nxt = ("NEXT: PACE fast. Do not read architectural.md or "
                        "fast.md. In this message run ask.py fast --ledger "
                        ".brainstorm/drafts/ledger.json --options "
                        ".brainstorm/drafts/options.json --request <the "
                        "request>. On DECISION pick and RESULT approve yes, "
-                       ) + order + " Do not ask." + _HOLD
+                       ) + order + " Do not ask. " + FAST_DECIDES + _HOLD
         else:
             nxt = ("NEXT: one message: decide.py atoms on this same request, "
                    "plus the fact lanes. Do not re-run open.")

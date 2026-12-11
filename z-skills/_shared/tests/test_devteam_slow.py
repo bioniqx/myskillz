@@ -192,6 +192,24 @@ class SlowHintTests(unittest.TestCase):
         self.assertIn("then `start` again", line)
         self.assertNotIn("ASK", line)
 
+    def test_a_blocked_lane_under_a_fast_run_is_answered_by_the_conductor(self):
+        line = devteam.blocked_hint("S9", False, True)
+        self.assertIn("SendMessage the S9 agent", line)
+        self.assertIn("from the plan and the code", line)
+        self.assertIn("under FAST nobody is asked", line)
+        self.assertIn("irreversible action", line)
+        self.assertNotIn("ask now", line)
+        # a slow stamp wins when both flags are set
+        self.assertIn("under SLOW nobody is asked", devteam.blocked_hint("S9", True, True))
+        # neither flag: the engine's own line, byte for byte
+        self.assertIn("ask now", devteam.blocked_hint("S9", False, False))
+
+    def test_the_third_lint_failure_asks_nobody_under_a_fast_run(self):
+        # the FAST line mirrors the SLOW one's shape
+        self.assertEqual(devteam.lint_stuck_hint(False, True),
+                         "FAST: nobody is asked. Fix plan.md from the lint lines above, then `start` again.")
+        self.assertEqual(devteam.lint_stuck_hint(False, False), "ASK the user")
+
 
 class MutantCliTests(unittest.TestCase):
     def setUp(self):

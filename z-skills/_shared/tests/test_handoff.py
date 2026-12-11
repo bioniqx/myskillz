@@ -279,6 +279,12 @@ class OpenTests(unittest.TestCase):
         nxt = self.binding_next(out)
         self.assertIn("PACE fast", nxt)
         self.assertIn("ask.py fast already ran", nxt)
+        # FAST owns its label: `PACE: full` is the lane chain's (R14 step 1).
+        self.assertIn("\nPACE: fast\n", out)
+        self.assertNotIn("\nPACE: full\n", out)
+        # An open design choice has an owner in FAST: the model, not the user.
+        self.assertIn("FAST decides, nobody is asked", nxt)
+        self.assertIn("design choice the request leaves open is yours", nxt)
         mode_json = os.path.join(root, ".brainstorm", "drafts", "mode.json")
         self.assertEqual(json.load(open(mode_json))["mode"], "fast")
 
@@ -321,6 +327,29 @@ class OpenTests(unittest.TestCase):
         self.assertIn("After that test passes", out)
         self.assertIn("z-dev-team", out)
         self.assertIn("Do not launch a lane", out)
+        # A too-small pace is not a stop: the NEXT line names the owner of a
+        # design choice and the way out.
+        nxt = self.binding_next(out)
+        self.assertIn("FAST decides, nobody is asked", nxt)
+        self.assertIn("Take the PACE fast route in this same turn", nxt)
+        self.assertIn("fast-done", nxt)
+
+    def test_brainstorm_short_decides_and_does_not_stop(self):
+        # The pace two real sessions got before they stopped for a design approval.
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        rc, out, err = self.run_at(
+            ["open", "--self", "z-brainstorming"],
+            "toi muon du quay vai vong thi RTP van la 96", cwd=root)
+        self.assertEqual(rc, 0, err)
+        self.assertIn("\nPACE: short\n", out)
+        nxt = self.binding_next(out)
+        self.assertIn("FAST decides, nobody is asked", nxt)
+        self.assertIn("a wish is a request to build", nxt)
+        self.assertIn("Take the PACE fast route in this same turn", nxt)
+        self.assertIn("devteam.py start", nxt)
+        self.assertNotIn("fact lanes", nxt)
 
     def test_dev_team_short_writes_a_one_shot_pace_file(self):
         root = tempfile.mkdtemp()

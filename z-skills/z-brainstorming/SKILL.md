@@ -24,9 +24,10 @@ metadata:
 
 # Brainstorming → Approved Design
 
-Classify → fan out wide in one round → decide on evidence → ask once →
-present once → get approval. Lower rule number wins a conflict.
-`MODE fast` and `MODE slow` do not ask: their `PACE` NEXT replaces that gate.
+FAST is the default: read what the request touches, decide every open choice
+yourself, build, commit. SLOW decides the same way, with lanes and a review
+loop. Lower rule number wins a conflict. `MODE fast` and `MODE slow` do not
+ask: their `PACE` NEXT replaces that gate and every approval step below.
 
 ## Mode — before round 1
 
@@ -47,7 +48,18 @@ user request. Empty stdin does not route. Follow the last `NEXT:` line.
 later section.
 
 - `OPEN: routed` → follow `HANDOFF` or `STOP`. Do not design.
-- `MODE fast` → follow the PACE fast NEXT. It replaces the human gates below.
+- `MODE fast` (the default; `PACE: direct` and `PACE: short` are FAST with no
+  MODE line) → follow that PACE NEXT. Nobody is asked in FAST: a question
+  costs a human turn the run cannot spend for itself. A wish is a request to
+  build, and a design choice the request leaves open is yours. Read what the
+  request touches, weigh two or three options, take the best one, and state
+  the pick and its assumptions in one line each. A money, auth or legal risk
+  takes the safest option that still delivers and is named in the final
+  report. On the default branch, cut a working branch first: `fast-done`
+  commits there and never pushes. The only stops, one line each: a second
+  dirty-checkout refusal after one stash, agents installed this session, an
+  irreversible action. The lane-and-approval sections below are background
+  under FAST, never a gate.
 - `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`.
 
 A later message that directs FAST or SLOW is a new `ask.py mode` on that
@@ -62,6 +74,8 @@ session and expires after six hours; the prelude prints `NOTE:` when it drops on
    stdin is the human reply, or the AUTO block of the FAST pick inside `open`.
    Under SLOW the approval is `ask.py chain` printing `RESULT approve yes` where the NEXT line starts the chain; a `Width direct` or `Width short` NEXT line orders the edit itself and starts no chain.
    PACE fast is the other exception: write `.claude/dev-team/plan.md` and run the printed `devteam.py start`. Do not wait for approve, and do not run `check.py send` on that plan.
+   PACE direct and PACE short are FAST too: their NEXT line is the approval;
+   implement and end with `fast-done`.
 2. Line 1 of every message you show is `Path: <Spike|Bounded|Architectural> — reason`,
    `Path unchanged: <path>`, or the hand-off line. Run `check.py send` on
    the draft first; repair every FAIL and re-run, and never show a FAIL (R14). PACE fast has no design draft, so send is not required.
@@ -100,7 +114,9 @@ file outside `.brainstorm/drafts/` until you have told your human
 partner what you intend and `check.py approve --asked design` printed
 `RESULT approve yes` on their reply. Every task, every path. The script
 rejects soft agreement; do not overrule it. PACE fast writes
-`.claude/dev-team/plan.md` and runs `devteam.py start` without that approval.
+`.claude/dev-team/plan.md` and runs `devteam.py start` without that approval,
+and PACE direct and PACE short implement without it. Under FAST an open design
+choice is decided (Mode), never put to the user.
 The one exception is the visual companion, after the user accepts it:
 its screens go to `screen_dir` under `.brainstorm/brainstorm/`.
 Parallel work is read-only: exploration, research, drafting, review
@@ -129,7 +145,8 @@ not installed: `NEXT:` names the file; if that file is missing, say
 
 First line: `Path: <Spike|Bounded|Architectural> — <one-line reason>`.
 Hidden complexity found mid-task upgrades the path (stop, say so).
-Nothing downgrades. In doubt, go heavier.
+Nothing downgrades. In doubt, go heavier. Under FAST an upgrade is not a
+stop: say it in one line and take the PACE fast route in the same turn.
 
 - **Spike** — "can we / is it possible", or "what is the best way" with
   nothing to build yet. Output is an answer, not kept code. Round 1:
@@ -219,9 +236,11 @@ chains; never let a lane chain more than 4 tool calls. The Path line of
 the next message is the state, and `check.py send` rejects a draft that
 dropped it. Re-read R0 before any tool call that writes.
 
-## R6 — Decide, then continue (SLOW)
+## R6 — Decide, then continue
 
-Under SLOW nobody is asked. `check.py close` prints `DECISION`; then run
+Under FAST nobody is asked either: an unsettled point gets the best option,
+chosen on what you read, and a one-line assumption (Mode). Under SLOW nobody
+is asked. `check.py close` prints `DECISION`; then run
 `ask.py chain --ledger .brainstorm/drafts/ledger.json --options .brainstorm/drafts/options.json`
 with no `--pick`: it chains the engine's leader and prints
 `RESULT approve yes`. `ask=unattacked` runs the missing breaker once;
@@ -504,17 +523,18 @@ batch: "Want mockups/diagrams in a browser tab as we go?
 `visual-companion.md` and start
 `<skill_dir>/scripts/start-server.sh --project-dir <repo> --open`.
 Layouts and diagrams go to the browser;
-requirements, trade-offs and scope stay in the terminal. Under SLOW nobody is asked, so the companion is not offered.
+requirements, trade-offs and scope stay in the terminal. Under FAST and
+SLOW nobody is asked, so the companion is not offered.
 
 ---
 
-R0 still applies: no implementation until `check.py approve` printed yes, or under SLOW `ask.py chain` did or a `Width` NEXT line ordered the edit. PACE fast is the exception: the slice plan and `devteam.py start` do not wait for approve.
+R0 still applies: no implementation until `check.py approve` printed yes, or under SLOW `ask.py chain` did or a `Width` NEXT line ordered the edit. PACE direct, PACE short and PACE fast are the exceptions: the edit, the slice plan and `devteam.py start` do not wait for approve.
 
 ## Before you send (every message)
 
 1. `check.py send` printed `RESULT send fail=0`. A FAIL is repaired, not shown. PACE fast has no design draft, so this step does not apply.
 2. Line 1 is the Path line, `Path unchanged:`, or the hand-off line.
-3. A design message contains `Approve this design?`, an Assumptions section, and Out of scope. Under SLOW no message carries a question mark, and the design note is the one sent with `--pick`: no `Approve this design?` line; it states the pick, why it won, the assumptions it decided, and Out of scope.
+3. FAST sends no design message: it states its pick in one line and builds. Otherwise a design message contains `Approve this design?`, an Assumptions section, and Out of scope. Under SLOW no message carries a question mark, and the design note is the one sent with `--pick`: no `Approve this design?` line; it states the pick, why it won, the assumptions it decided, and Out of scope.
 4. No write outside `.brainstorm/drafts/` until `check.py approve --asked design` printed yes on this reply. Under SLOW `ask.py chain` prints the approval, or a `Width direct` / `Width short` NEXT line is it. PACE fast may write `.claude/dev-team/plan.md` and start devteam.
 5. The reply budget for this path is not exceeded.
 6. Each lane prompt is only the R11 slice. The rules were left in the agent file.

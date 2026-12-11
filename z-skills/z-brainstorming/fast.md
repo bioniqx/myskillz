@@ -23,6 +23,10 @@ everything else:
 - The harness says the agents were installed this session and cannot load until a new session.
 - The next action would force-push, deploy, rewrite history, migrate production, or delete data.
 
+An open design choice is yours: weigh the options on what you read, take the
+best one, and say the pick and its assumptions in one line each. Nobody is
+asked.
+
 ## 2. One slice, then the engine
 
 Do not write the eight-heading spec. Do not call z-writing-plans. A

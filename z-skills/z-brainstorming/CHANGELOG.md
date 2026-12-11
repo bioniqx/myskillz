@@ -1,3 +1,35 @@
+# 10.18 (from 10.17) — 2026-12-11: FAST decides and never waits for a design approval
+
+FAST is the default, but it stopped for a design approval whenever a request
+read as design-shaped or larger than its pace. Two session logs show the
+same move: the skill labels the request `PACE short`, the model calls that a
+misroute, and it takes the body's lane chain through to "Approve this
+design?" and a list of decisions to settle. "Do not ask" named no owner for
+an open design choice, so the body's classify-ask-approve flow claimed it,
+and three copies disagreed with the NEXT line.
+
+- Every FAST brainstorming NEXT line (direct, short and fast) now ends with
+  one sentence. FAST decides, nobody is asked. A wish is a request to build.
+  An open design choice is the model's, weighed on what it read, with the
+  pick and its assumptions stated in one line each. A money, auth or legal
+  risk takes the safest option that still delivers. On the default branch a
+  working branch is cut first, because fast-done commits where the checkout
+  is.
+- A request that outgrows PACE direct or PACE short, or arrives as a wish, is
+  told in that same NEXT line to take the PACE fast route in the same turn
+  instead of stopping.
+- The FAST prelude prints `PACE: fast`. It printed `PACE: full`, the label
+  R14 step 1 keys the atom-and-lane chain on.
+- The three `gate:` lines of context.sh no longer ask a FAST run for a design
+  draft or an approval line: a PACE direct, short or fast NEXT line is itself
+  the approval.
+- SKILL.md says the same at each point a run used to stop: the Mode section,
+  hard rule 1, R0, R1, R6, the final R0 line and the before-you-send list.
+  The lane-and-approval sections are background under FAST, never a gate.
+
+z-dev-team: a BLOCKED lane and a plan that fails its lint three times are
+answered by the Conductor under FAST as under SLOW. SLOW is unchanged.
+
 # 10.17 (from 10.16) — 2026-12-03: SLOW is a directive bound to its session
 
 A session turns SLOW only when the user asks for it: the mode phrase alone

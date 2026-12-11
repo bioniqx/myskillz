@@ -705,8 +705,8 @@ class SlowProseTests(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_no_prose_keys_a_wait_on_the_pace_line_fast_prints(self):
-        # The FAST prelude prints `PACE: full`; a wait keyed on that label would
-        # stall a FAST run, and no pace starts the wait any more.
+        # A wait keyed on the `PACE: full` label would stall a run (until 10.18
+        # the FAST prelude printed it); no pace starts the wait any more.
         for path in (SKILL_MD, ARCH_MD):
             text = self.flat(path)
             self.assertNotIn("non-SLOW `PACE: full` pace", text, path)
