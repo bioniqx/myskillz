@@ -19,9 +19,10 @@ over the model's guess.
                                    stdin: the user request. route, then the
                                    skill's local prelude, in this process.
                                    Always exit 0 except usage (exit 2).
-  handoff.py fast-done --message-file MSG --gitlab-file NOTE -- PATHS
-                                   Commit PATHS when they are still dirty.
-                                   Never pushes. Prints COMMIT and GITLAB.
+  handoff.py fast-done [--check CMD] --message-file MSG --gitlab-file NOTE -- PATHS
+                                   Commit PATHS when they are still dirty, and
+                                   only when --check exits 0. Never pushes.
+                                   Prints COMMIT and GITLAB.
   handoff.py slow-done --summary-file MD [--check CMD] [--message-file MSG
                  --gitlab-file NOTE] [-- PATHS]
                                    The SLOW ending: run the check, file the
@@ -74,14 +75,24 @@ _SECRET_PATH = re.compile(
     r"(?i)(^|/)\.env$|(^|/)credentials|id_rsa|\.pem$|\.key$")
 
 
+# The check a task names for fast-done: the one that proves the change works
+# for real. Nothing is committed until it exited 0 in the session that commits.
+REAL_CHECK = ("<the command that proves the change works for real: the test "
+              "command, and the app, CLI or page when the change has one>")
+NOT_DONE = ("Written code is not done until that check passed in this session. "
+            "One that fails or cannot run means NOT DONE: fix it, or stop and say "
+            "so on the first line; never commit it or call it done.")
+
+
 def _ship(when):
     """Binding ending for a FAST task that edits the repo."""
     return (
-        " %s, run this handoff.py fast-done "
-        "--message-file <msg> --gitlab-file <note> -- <paths this task changed>. "
-        "Both files are English. Show COMMIT and GITLAB in the chat. "
+        " %s, run this handoff.py fast-done --check "
+        "%s --message-file <msg> --gitlab-file <note> -- <paths this task changed>. "
+        "fast-done runs the check and commits nothing when it does not pass. "
+        "%s Both files are English. Show COMMIT and GITLAB in the chat. "
         "Do not push. Do not commit any other path."
-        % when
+        % (when, REAL_CHECK, NOT_DONE)
     )
 
 
@@ -1289,10 +1300,11 @@ def _slow_ship(when, check=True):
     can be dirty, so no check and no commit notes are named.
     """
     if check:
-        gates = (" --check <the test command>, --message-file <msg> and --gitlab-file <note> "
+        gates = (" --check %s, --message-file <msg> and --gitlab-file <note> "
                  "when the task changed files -- <paths this task changed>. slow-done runs "
                  "the check, files the summary under .done-slow and commits those paths with "
-                 "it. Both note files are English. Show SUMMARY, COMMIT and GITLAB in the chat.")
+                 "it. %s Both note files are English. Show SUMMARY, COMMIT and GITLAB in the chat."
+                 % (REAL_CHECK, NOT_DONE))
     else:
         gates = (" -- <paths this task changed>. slow-done files the summary under .done-slow "
                  "and commits nothing. Show the summary table in the chat.")
@@ -1474,13 +1486,13 @@ def _prelude(args, text):
                    "Do not read fast.md. Do not write a spec. Do not call "
                    "z-writing-plans or z-dev-team. Implement the named "
                    "file, tests first, then stop. Do not re-run open."
-                   ) + _ship("After that test passes, and not before") + decides
+                   ) + _ship("After the real check passes, and not before") + decides
         elif pace == "short":
             nxt = ("NEXT: PACE short. Do not launch explorer or researcher. "
                    "Do not read fast.md. Do not write a multi-task plan. "
                    "Implement in this session, tests first, at most 3 files, "
                    "then stop. Do not re-run open."
-                   ) + _ship("After those tests pass, and not before") + decides
+                   ) + _ship("After the real check passes, and not before") + decides
         elif fast_pace:
             print("DEVTEAM: python3 %s" % devteam)
             order = fast_slice_order(devteam)
@@ -1689,7 +1701,7 @@ def _prelude(args, text):
             nxt = ("NEXT: PACE direct. One obvious edit in the named file. "
                    "Tests first, run that test, stop. Do not call devteam "
                    "start. Do not re-run open."
-                   ) + _ship("After that test passes, and not before")
+                   ) + _ship("After the real check passes, and not before")
         elif pace == "short":
             nxt = ("NEXT: PACE short. Write a one-slice plan, at most two "
                    "files, risk low, size small. Then one devteam start. "
@@ -2166,11 +2178,34 @@ def _ignored_new(root, rel):
     return ignored.returncode == 0 and tracked.returncode != 0
 
 
+def _check_gate(args, root, name, left):
+    """0 once the check passed, 2 when none was named, 1 when it did not pass.
+
+    The check runs from the repo root with a 1800 second limit. `left` says what
+    a failed check left behind, in the NEXT line.
+    """
+    if not (args.check or "").strip():
+        print("FAIL check - files changed and no --check was given")
+        print("NEXT: pass --check %s and run %s again. Do not push." % (REAL_CHECK, name))
+        return 2
+    code, out = _run_local(["sh", "-c", args.check], timeout=1800, cwd=root)
+    if code:
+        print("FAIL check - exit %s%s" % (
+            code, " (timed out after 1800 seconds)" if code == 124 else ""))
+        for line in out.splitlines()[-31:]:
+            if not line.startswith("PRELUDE-TIMEOUT"):
+                print("  " + line)
+        print("NEXT: fix every failure and run %s again. %s Do not push." % (name, left))
+        return 1
+    return 0
+
+
 def cmd_fast_done(args, name="fast-done", rides=None, show="COMMIT and GITLAB"):
     """Commit only the paths this task still has dirty. Never push.
 
-    slow-done reuses this: `name` labels the output, `rides` is one new file
-    that joins the commit when there is one.
+    fast-done itself stages nothing until --check exits 0. slow-done reuses this
+    with its own check already run: `name` labels the output, `rides` is one new
+    file that joins the commit when there is one.
     """
     label = name.upper()
     msg, err = _load_note(args.message_file, "message", 2000)
@@ -2232,6 +2267,11 @@ def cmd_fast_done(args, name="fast-done", rides=None, show="COMMIT and GITLAB"):
         print("NEXT: No new commit. Show %s in the chat. "
               "Do not push. Do not amend." % show)
         return 0
+    if name == "fast-done":
+        # slow-done ran its own check before it filed anything.
+        gate = _check_gate(args, root, name, "Nothing was committed.")
+        if gate:
+            return gate
     if rides:
         if _ignored_new(root, rides):
             print("SKIP ignored %s" % rides)
@@ -2418,21 +2458,13 @@ def cmd_slow_done(args):
             return _fail_note(err, "slow-done")
         notes_ok = True
         if changed and not (args.check or "").strip():
-            print("FAIL check - files changed and no --check was given")
-            print("NEXT: pass --check <the project's test command> and run slow-done "
-                  "again. Do not push.")
-            return 2
+            return _check_gate(args, root, "slow-done",
+                               "Nothing was filed or committed.")
     if (args.check or "").strip():
-        code, out = _run_local(["sh", "-c", args.check], timeout=1800, cwd=root)
-        if code:
-            print("FAIL check - exit %s%s" % (
-                code, " (timed out after 1800 seconds)" if code == 124 else ""))
-            for line in out.splitlines()[-31:]:
-                if not line.startswith("PRELUDE-TIMEOUT"):
-                    print("  " + line)
-            print("NEXT: fix every failure and run slow-done again. Nothing was "
-                  "filed or committed. Do not push.")
-            return 1
+        gate = _check_gate(args, root, "slow-done",
+                           "Nothing was filed or committed.")
+        if gate:
+            return gate
         # The check may itself change the tree: name the paths once more, before
         # anything is filed.
         changed, clean, bad, why = named()
@@ -2496,6 +2528,7 @@ def main(argv=None):
     done = sub.add_parser("fast-done")
     done.add_argument("--message-file", required=True)
     done.add_argument("--gitlab-file", required=True)
+    done.add_argument("--check", default="")
     done.add_argument("paths", nargs=argparse.REMAINDER)
     slow = sub.add_parser("slow-done")
     slow.add_argument("--summary-file", required=True)
