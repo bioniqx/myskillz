@@ -1,5 +1,6 @@
 """Router shared by every glm skill. The script's lines are binding."""
 import importlib.util
+import inspect
 import json
 import os
 import shutil
@@ -324,7 +325,7 @@ class OpenTests(unittest.TestCase):
         self.assertNotIn("MODE ask", out)
         self.assertIn("Do not write a spec", out)
         self.assertIn("fast-done", out)
-        self.assertIn("After that test passes", out)
+        self.assertIn("After the real check passes", out)
         self.assertIn("z-dev-team", out)
         self.assertIn("Do not launch a lane", out)
         # A too-small pace is not a stop: the NEXT line names the owner of a
@@ -333,6 +334,38 @@ class OpenTests(unittest.TestCase):
         self.assertIn("FAST decides, nobody is asked", nxt)
         self.assertIn("Take the PACE fast route in this same turn", nxt)
         self.assertIn("fast-done", nxt)
+
+    def test_the_in_session_paces_name_the_real_check(self):
+        # Written code is done only when the real check passed: each pace that
+        # works in this session ends with a fast-done that runs that check.
+        cases = (("z-brainstorming", "fix the typo in src/app.py", "direct"),
+                 ("z-brainstorming", "make the empty state clearer", "short"),
+                 ("z-dev-team", "fix the typo in src/app.py", "direct"))
+        for skill, text, pace in cases:
+            with self.subTest(skill=skill, pace=pace):
+                root = tempfile.mkdtemp()
+                self.addCleanup(shutil.rmtree, root, True)
+                subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+                rc, out, err = self.run_at(["open", "--self", skill], text, cwd=root)
+                self.assertEqual(rc, 0, err)
+                self.assertIn("\nPACE: %s\n" % pace, out)
+                nxt = self.binding_next(out)
+                self.assertIn("After the real check passes", nxt)
+                self.assertIn(
+                    "fast-done --check <the command that proves the change works for real",
+                    nxt)
+                self.assertIn("Written code is not done", nxt)
+                self.assertIn(
+                    "After the real check passes, and not before, run this "
+                    "handoff.py fast-done --check <the command that proves the "
+                    "change works for real: the test command, and the app, CLI "
+                    "or page when the change has one> --message-file <msg> "
+                    "--gitlab-file <note> -- <paths this task changed>. "
+                    "fast-done runs the check and commits nothing when it does "
+                    "not pass. Written code is not done until that check passed "
+                    "in this session.", nxt)
+                self.assertNotIn("After that test passes", nxt)
+                self.assertNotIn("After those tests pass", nxt)
 
     def test_brainstorm_short_decides_and_does_not_stop(self):
         # The pace two real sessions got before they stopped for a design approval.
@@ -865,11 +898,32 @@ class FastDoneTests(unittest.TestCase):
         self.addCleanup(os.remove, self.msg)
         self.addCleanup(os.remove, self.note)
 
-    def _done(self, paths):
+    def _done(self, paths, check="true"):
+        args = ["fast-done"]
+        if check is not None:
+            args += ["--check", check]
         return run_at_cwd(
-            ["fast-done", "--message-file", self.msg, "--gitlab-file", self.note,
-             "--"] + paths,
+            args + ["--message-file", self.msg, "--gitlab-file", self.note,
+                    "--"] + paths,
             self.root)
+
+    def git(self, *args):
+        return subprocess.run(["git"] + list(args), cwd=self.root,
+                              capture_output=True, text=True)
+
+    def change(self, name="app.py", body="print('hi')\n"):
+        with open(os.path.join(self.root, name), "w", encoding="utf-8") as fh:
+            fh.write(body)
+
+    def no_head(self):
+        """True while the fresh repository still has no commit."""
+        return self.git("rev-parse", "--verify", "HEAD").returncode != 0
+
+    def staged(self, *paths):
+        return self.git("ls-files", "--", *paths).stdout.split()
+
+    def next_lines(self, out):
+        return [line for line in out.splitlines() if line.startswith("NEXT:")]
 
     def test_commits_only_the_named_file(self):
         path = os.path.join(self.root, "app.py")
@@ -899,7 +953,7 @@ class FastDoneTests(unittest.TestCase):
         first = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=self.root,
             capture_output=True, text=True, check=True).stdout
-        rc, out, err = self._done(["app.py"])
+        rc, out, err = self._done(["app.py"], check=None)
         self.assertEqual(rc, 0, err)
         self.assertIn("FAST-DONE already-committed", out)
         second = subprocess.run(
@@ -939,6 +993,143 @@ class FastDoneTests(unittest.TestCase):
             ["git", "rev-parse", "--verify", "HEAD"], cwd=self.root,
             capture_output=True, text=True)
         self.assertNotEqual(log.returncode, 0)
+
+    def test_a_dirty_path_with_no_check_commits_nothing(self):
+        self.change()
+        rc, out, err = self._done(["app.py"], check=None)
+        self.assertEqual(rc, 2, err or out)
+        self.assertIn("FAIL check - files changed and no --check was given", out)
+        self.assertEqual(self.next_lines(out), [
+            "NEXT: pass --check <the command that proves the change works for "
+            "real: the test command, and the app, CLI or page when the change "
+            "has one> and run fast-done again. Do not push."], out)
+        self.assertTrue(self.no_head(), out)
+        self.assertEqual(self.staged("app.py"), [])
+
+    def test_a_failing_check_leaves_the_named_file_unstaged(self):
+        self.change()
+        rc, out, err = self._done(
+            ["app.py"], check="echo 'FAILED (failures=1)' >&2; exit 1")
+        self.assertEqual(rc, 1, err or out)
+        self.assertIn("FAIL check - exit 1", out)
+        self.assertIn("  FAILED (failures=1)", out)
+        self.assertEqual(self.next_lines(out), [
+            "NEXT: fix every failure and run fast-done again. "
+            "Nothing was committed. Do not push."], out)
+        self.assertNotIn("FAST-DONE committed", out)
+        self.assertTrue(self.no_head(), out)
+        self.assertEqual(self.staged("app.py"), [])
+        self.assertEqual(self.git("status", "--porcelain").stdout.strip(), "?? app.py")
+
+    def test_a_check_that_cannot_run_commits_nothing(self):
+        self.change()
+        rc, out, err = self._done(["app.py"], check="no-such-command-zz-9")
+        self.assertEqual(rc, 1, err or out)
+        self.assertIn("FAIL check - exit 127", out)
+        self.assertIn("Nothing was committed", out)
+        self.assertTrue(self.no_head(), out)
+        self.assertEqual(self.staged("app.py"), [])
+
+    def test_the_check_runs_from_the_repository_root(self):
+        # The caller may sit in a sub-folder; the check still sees the repo root
+        # as its working directory, like the git calls do.
+        self.change()
+        os.makedirs(os.path.join(self.root, "pkg"))
+        rc, out, err = run_at_cwd(
+            ["fast-done", "--check", "test -f app.py",
+             "--message-file", self.msg, "--gitlab-file", self.note,
+             "--", "app.py"],
+            os.path.join(self.root, "pkg"))
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("FAST-DONE committed", out)
+        self.assertNotIn("FAIL check", out)
+
+    def test_clean_and_already_committed_need_no_check(self):
+        rc, out, err = self._done([], check=None)
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("FAST-DONE clean", out)
+        self.change()
+        self.assertEqual(self._done(["app.py"])[0], 0)
+        rc, out, err = self._done(["app.py"], check=None)
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("FAST-DONE already-committed", out)
+        # A check that would fail proves neither ending ever runs one.
+        for paths in ([], ["app.py"]):
+            with self.subTest(paths=paths):
+                rc, out, err = self._done(paths, check="exit 1")
+                self.assertEqual(rc, 0, err or out)
+                self.assertNotIn("FAIL check", out)
+
+    def test_an_ignored_dirty_path_never_triggers_the_check(self):
+        with open(os.path.join(self.root, ".gitignore"), "w", encoding="utf-8") as fh:
+            fh.write("cache.log\n")
+        self.change("cache.log", "scratch\n")
+        rc, out, err = self._done(["cache.log"], check="exit 1")
+        self.assertEqual(rc, 0, err or out)
+        self.assertNotIn("FAIL check", out)
+        self.assertTrue(self.no_head(), out)
+        self.assertEqual(self.staged("cache.log"), [])
+
+    def test_a_trailer_in_the_message_fails_before_the_check_runs(self):
+        with open(self.msg, "w", encoding="utf-8") as fh:
+            fh.write("Add the login retry limit\n\nCo-authored-by: Bot <b@b>\n")
+        self.change()
+        rc, out, err = self._done(["app.py"], check="exit 1")
+        self.assertEqual(rc, 2, err or out)
+        self.assertIn("FAIL message: trailer is not allowed", out)
+        self.assertNotIn("FAIL check", out)
+        self.assertTrue(self.no_head(), out)
+        self.assertEqual(self.staged("app.py"), [])
+
+
+class ShipLineTests(unittest.TestCase):
+    """The binding FAST and SLOW endings name the real check."""
+
+    def test_ship_names_the_check_and_says_written_code_is_not_done(self):
+        self.assertEqual(
+            handoff._ship("After the real check passes, and not before"),
+            " After the real check passes, and not before, run this handoff.py "
+            "fast-done --check <the command that proves the change works for "
+            "real: the test command, and the app, CLI or page when the change "
+            "has one> --message-file <msg> --gitlab-file <note> -- <paths this "
+            "task changed>. fast-done runs the check and commits nothing when it "
+            "does not pass. Written code is not done until that check passed in "
+            "this session. One that fails or cannot run means NOT DONE: fix it, "
+            "or stop and say so on the first line; never commit it or call it "
+            "done. Both files are English. Show COMMIT and GITLAB in the chat. "
+            "Do not push. Do not commit any other path.")
+
+    def test_slow_ship_prints_the_same_check_and_not_done(self):
+        line = handoff._slow_ship("After that review is clean, and not before")
+        self.assertIn(
+            " --check <the command that proves the change works for real: the "
+            "test command, and the app, CLI or page when the change has one>, "
+            "--message-file <msg> and --gitlab-file <note> when the task "
+            "changed files -- <paths this task changed>. slow-done runs the "
+            "check, files the summary under .done-slow and commits those "
+            "paths with it. Written code is not done until that check "
+            "passed in this session.", line)
+        self.assertIn("never commit it or call it done. Both note files are English. "
+                      "Show SUMMARY, COMMIT and GITLAB in the chat.", line)
+        self.assertNotIn("<the test command>", line)
+        # A task that only reads has no check to name and nothing to commit.
+        read_only = handoff._slow_ship("After the answer is written", check=False)
+        self.assertNotIn("--check", read_only)
+        self.assertNotIn("Written code is not done", read_only)
+        self.assertIn("commits nothing", read_only)
+
+    def test_only_the_three_test_worded_ship_callers_take_the_new_when(self):
+        source = inspect.getsource(handoff._prelude)
+        new = '_ship("After the real check passes, and not before")'
+        self.assertEqual(source.count(new), 3)
+        self.assertNotIn("After that test passes", source)
+        self.assertNotIn("After those tests pass", source)
+        for kept in ("after check passes, and not before",
+                     "After devteam finish succeeds, and not before",
+                     "After close names the root cause and the fix test passes, and not before",
+                     "After finalize succeeds, and not before",
+                     "After that finish bash passes, and not before"):
+            self.assertIn(kept, source)
 
 
 SUMMARY = (
@@ -1269,6 +1460,41 @@ class SlowDoneTests(unittest.TestCase):
         self.assertEqual(self.filed(), [])
         self.assertTrue(os.path.exists(self.summary))
 
+    def test_the_missing_check_next_line_names_the_real_check(self):
+        self.write_summary()
+        self.change()
+        rc, out, err = self.done(["app.py"])
+        self.assertEqual(rc, 2, err or out)
+        self.assertIn("FAIL check - files changed and no --check was given", out)
+        nxt = [line for line in out.splitlines() if line.startswith("NEXT:")]
+        self.assertEqual(nxt, ["NEXT: pass --check <the command that proves the "
+                               "change works for real: the test command, and the "
+                               "app, CLI or page when the change has one> and run "
+                               "slow-done again. Do not push."], out)
+        self.assertIn("the command that proves the change works for real", nxt[0])
+        self.assertEqual(self.filed(), [])
+        self.assertNotEqual(self.git("rev-parse", "--verify", "HEAD").returncode, 0)
+        rc, out, err = self.done(["app.py"], check="exit 1")
+        self.assertEqual(rc, 1, err or out)
+        self.assertIn("FAIL check - exit 1", out)
+        self.assertIn("Nothing was filed or committed", out)
+        self.assertEqual(self.filed(), [])
+        rc, out, err = self.done(["app.py"], check="true")
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("SLOW-DONE committed", out)
+
+    def test_the_check_runs_once_before_the_summary_is_filed(self):
+        # The gate runs before anything is filed; the commit code it calls after
+        # that is slow-done's own, so the check does not run a second time.
+        self.write_summary()
+        self.change()
+        rc, out, err = self.done(
+            ["app.py"], check="test ! -d .done-slow && echo run >> check.log")
+        self.assertEqual(rc, 0, err or out)
+        self.assertIn("SLOW-DONE committed", out)
+        with open(os.path.join(self.root, "check.log"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "run\n")
+
 
 def run_at_cwd(args, cwd):
     proc = subprocess.run(
@@ -1509,6 +1735,20 @@ class SiblingRouteTests(unittest.TestCase):
                      "z-writing-plans"):
             path = os.path.join(root, name, "scripts", "handoff.py")
             with open(path, "rb") as fh:
+                self.assertEqual(fh.read(), body, name)
+
+    def test_vendored_handoff_copies_carry_the_check_gate(self):
+        # The tree as it stands, with no sync.sh run first: a vendored copy left
+        # behind would still commit without the check.
+        with open(os.path.join(HERE, "..", "handoff.py"), "rb") as fh:
+            body = fh.read()
+        self.assertIn(b"def _check_gate(", body)
+        for name in ("z-brainstorming", "z-dev-team", "z-doc-generator",
+                     "z-git-diff-summary", "z-idea-to-spec",
+                     "z-requirements-code-audit", "z-systematic-debugging",
+                     "z-writing-plans"):
+            with open(os.path.join(HERE, "..", "..", name, "scripts",
+                                   "handoff.py"), "rb") as fh:
                 self.assertEqual(fh.read(), body, name)
 
     def test_ring_has_thirteen_members(self):
