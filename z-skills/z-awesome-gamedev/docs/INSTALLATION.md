@@ -83,17 +83,17 @@ Prefer to copy files instead of using the plugin system:
 
 ```bash
 # project-local
-mkdir -p .claude/skills
-cp -R skills/godot/godot-tilemap .claude/skills/
+mkdir -p skills
+cp -R skills/godot/godot-tilemap skills/
 
 # …or every skill (names are globally unique, so flattening is safe)
 find skills -name SKILL.md -type f -exec dirname {} \; | while read -r d; do
-  cp -R "$d" .claude/skills/
+  cp -R "$d" skills/
 done
-cp -R router .claude/skills/router   # the dispatcher — install it too
+cp -R router skills/router   # the dispatcher — install it too
 ```
 
-For all projects, copy into `~/.claude/skills/` instead. Claude Code auto-triggers a skill from
+For all projects, copy into `~/skills/` instead. Claude Code auto-triggers a skill from
 its `description`; `/skills` opens an interactive menu.
 
 ## Kiro
@@ -134,14 +134,14 @@ npx skills add AbhishekBarali/awesome-gamedev-agent-skills -a gemini-cli   # or:
 
 ## Claude Agent SDK (Python)
 
-Skills are filesystem artifacts under `.claude/skills/`; load them by setting
+Skills are filesystem artifacts under `skills/`; load them by setting
 `setting_sources`:
 
 ```python
 from claude_agent_sdk import ClaudeAgentOptions
 
 options = ClaudeAgentOptions(
-    cwd="/path/to/project",                 # contains .claude/skills/
+    cwd="/path/to/project",                 # contains skills/
     setting_sources=["user", "project"],    # REQUIRED, or no skills are discovered
     skills="all",                           # or ["godot-tilemap", ...]
     allowed_tools=["Read", "Write", "Bash", "Skill"],
@@ -164,13 +164,13 @@ the universal CLI (`npx skills add AbhishekBarali/awesome-gamedev-agent-skills -
 `windsurf` or `cline`). To place files by hand:
 
 ```bash
-# Cursor — project; use ~/.cursor/skills for global. Cursor also reads .agents/skills and .claude/skills
+# Cursor — project; use ~/.cursor/skills for global. Cursor also reads .agents/skills and skills
 mkdir -p .cursor/skills && cp -R skills/godot/godot-tilemap .cursor/skills/
 
 # Windsurf (Cascade) — global lives at ~/.codeium/windsurf/skills/
 mkdir -p .windsurf/skills && cp -R skills/godot/godot-tilemap .windsurf/skills/
 
-# Cline — also reads .claude/skills/ ; enable via Settings → Features → Enable Skills
+# Cline — also reads skills/ ; enable via Settings → Features → Enable Skills
 mkdir -p .cline/skills && cp -R skills/godot/godot-tilemap .cline/skills/
 ```
 

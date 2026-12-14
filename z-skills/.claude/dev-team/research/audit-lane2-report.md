@@ -167,13 +167,13 @@ Every other in-scope file is unchanged, and the vendored copies still match _sha
 - Reproduce: With the module loaded as under F-2:
   `print("transcript_dirs:", m.transcript_dirs(pathlib.Path(".").resolve()), "is_zcode:", m.is_zcode())` ->
   `transcript_dirs: [] is_zcode: True`. On the machine where the skill is installed:
-  `ls -d ~/.claude/projects/*mine-skillz*` -> `zsh:25: no matches found: /Users/yamazaki-ethan/.claude/projects/*mine-skillz*`;
-  no `.jsonl` file under ~/.claude/projects was written today, the newest entry is dated Nov 2, and the
+  `ls -d ~/projects/*mine-skillz*` -> `zsh:25: no matches found: /Users/yamazaki-ethan/projects/*mine-skillz*`;
+  no `.jsonl` file under ~/projects was written today, the newest entry is dated Nov 2, and the
   skill was installed Nov 20 15:32.
 - Fix (text only): devteam.py:42 replace `read from Claude Code's transcripts (tune with evidence)` with
-  `read from Claude Code transcripts only (DEVTEAM_TRANSCRIPTS_DIR or ~/.claude/projects); ZCode writes none, so this is empty under ZCode`.
+  `read from Claude Code transcripts only (DEVTEAM_TRANSCRIPTS_DIR or ~/projects); ZCode writes none, so this is empty under ZCode`.
   devteam.py:3879 replace `; `stats` shows measured tokens/effort/errors per role.` with `.`.
-  SKILL.md:187 append ` These lines and `LANE DOWN` come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/.claude/projects`); ZCode writes none, so there a dropped launch shows as `UNCLAIMED` and a silent lane as `STALLED?`.`
+  SKILL.md:187 append ` These lines and `LANE DOWN` come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/projects`); ZCode writes none, so there a dropped launch shows as `UNCLAIMED` and a silent lane as `STALLED?`.`
   The code remedy (teach `transcript_dirs()` ZCode's own session store) is larger and is the owner's call.
 - Files the fix touches: z-dev-team/SKILL.md, z-dev-team/scripts/devteam.py
 
@@ -299,7 +299,7 @@ No slice depends on another. Slices 3 and 4 change agent files: after they land,
 - UNVERIFIED: SKILL.md:106 assumes ZCode fires the `Stop` event for a background subagent, so guard.py
   writes the `.done`/`.blocked` marker. zcode-guide diagnosing-hooks/SKILL.md:26 confirms only that
   `SubagentStop` is unsupported. This repo holds no marker to show it. Check: one slice run, then
-  `ls .claude/dev-team/slices/`.
+  `ls dev-team/slices/`.
 - UNVERIFIED: SKILL.md:117, :150 and :227 name a built-in `Explore` agent type. The string `"Explore"`
   occurs 4 times in ZCode's zcode.cjs; I could not confirm it is a built-in subagent type.
 - UNVERIFIED: SKILL.md:107 and :141 name `SendMessage` and `TaskStop`. `TaskStop` is in my own
@@ -312,7 +312,7 @@ No slice depends on another. Slices 3 and 4 change agent files: after they land,
   Flash-specific, criterion 3 needs the line to name the model. Whether GLM 5.3, DeepSeek V4 Pro or
   Claude Sonnet 5.5 also invent APIs at low effort is a model-behaviour claim I cannot check.
 - UNVERIFIED: the Z.ai peak hours at devteam.py:80, :188, :501 and :3879 (source named at :501, no date) are still current.
-- UNVERIFIED: whether any ZCode setup writes ~/.claude/projects (bears on F-9; on this machine it does not).
+- UNVERIFIED: whether any ZCode setup writes ~/projects (bears on F-9; on this machine it does not).
 - UNVERIFIED: the default working directory of a GitHub `run` step. The workflow-syntax page I read does
   not state it; the actions/checkout README says "This action checks-out your repository under
   $GITHUB_WORKSPACE". The F-1 fix sets `working-directory`, so it holds either way.
@@ -329,7 +329,7 @@ Not graded here (outside this lane, or already owned by other work):
 
 Read in full, no finding:
 
-- z-dev-team/agents/z-investigator.md - turn cap 24 matches SKILL.md:98; `handoff.py agents` lists it with write=.claude/dev-team/research/.
+- z-dev-team/agents/z-investigator.md - turn cap 24 matches SKILL.md:98; `handoff.py agents` lists it with write=dev-team/research/.
 - z-dev-team/agents/z-programmer-lite.md, z-dev-team/agents/z-programmer-strong.md - they differ only in name, thoughtLevel (high / max) and maxTurns (40 / 48), both as SKILL.md:60-63 and :97-98 state; the isolation prefix at :88 equals devteam.py:1759.
 - z-dev-team/commands/z-devteam.md - `$ARGUMENTS` is the documented placeholder (zcode-guide diagnosing-commands/SKILL.md:36); the installer fills `{{SKILL_DIR}}` itself.
 - _shared/sync.sh - its four lists match the 22 vendored copies in the tree, and every copy is byte-identical to _shared/ (`cmp`).

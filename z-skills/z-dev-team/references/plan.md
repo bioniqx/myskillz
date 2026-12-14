@@ -29,9 +29,9 @@ A skipped RED run is replaced by a static check: `commit-red` refuses tests with
 
 High-risk slices take the same path as every other `code` slice. The engine still re-runs the RED commit and rejects tests that already pass.
 
-## Plan file (`.claude/dev-team/plan.md`)
+## Plan file (`dev-team/plan.md`)
 
-Prose for the user (Understanding with its out-of-scope line, open questions, assumptions, dispatch DAG) plus one json block the engine executes (`devteam plan-template`). A z-writing-plans plan (tasks and waves, no json block) is converted with `devteam adopt <plan>` instead of writing the block by hand: each task's step body is copied to `.claude/dev-team/bodies/<id>.md` and named in the slice's `context`, so a lane follows the plan's own tests and code. The adopted block:
+Prose for the user (Understanding with its out-of-scope line, open questions, assumptions, dispatch DAG) plus one json block the engine executes (`devteam plan-template`). A z-writing-plans plan (tasks and waves, no json block) is converted with `devteam adopt <plan>` instead of writing the block by hand: each task's step body is copied to `dev-team/bodies/<id>.md` and named in the slice's `context`, so a lane follows the plan's own tests and code. The adopted block:
 
 ```json
 {"request": "…",

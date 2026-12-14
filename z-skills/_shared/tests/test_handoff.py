@@ -845,13 +845,13 @@ class BrainstormModeTests(unittest.TestCase):
 
     def test_brainstorm_mode_reads_the_brainstorm_stamp_first(self):
         self.chdir_repo((".brainstorm/drafts/mode.json", '{"mode": "fast"}\n'),
-                        (".claude/dev-team/mode", "slow 1\n"))
+                        ("dev-team/mode", "slow 1\n"))
         self.assertEqual(self.mode(), "fast")
 
     def test_the_repo_stamp_is_read_when_mode_json_is_absent(self):
         with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "s1"}):
             self.chdir_repo(
-                (".claude/dev-team/mode", "slow %d s1\n" % int(time.time())))
+                ("dev-team/mode", "slow %d s1\n" % int(time.time())))
             self.assertEqual(self.mode(), "slow")
 
     def test_a_stale_or_foreign_slow_stamp_is_dropped(self):
@@ -860,11 +860,11 @@ class BrainstormModeTests(unittest.TestCase):
         stripped = {k: v for k, v in os.environ.items() if k not in SESSION_VARS}
         with mock.patch.dict(os.environ, stripped, clear=True):
             self.chdir_repo(
-                (".claude/dev-team/mode",
+                ("dev-team/mode",
                  "slow %d\n" % (int(time.time()) - 2 * 86400)))
             self.assertEqual(self.mode(), "")
         with mock.patch.dict(os.environ, {"ZCODE_SESSION_ID": "s1"}):
-            self.chdir_repo((".claude/dev-team/mode", "slow %d s2\n" % int(time.time())))
+            self.chdir_repo(("dev-team/mode", "slow %d s2\n" % int(time.time())))
             self.assertEqual(self.mode(), "")
 
     def test_a_stored_normal_is_empty(self):

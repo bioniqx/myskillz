@@ -1933,7 +1933,7 @@ def _better(a, b):
 
 
 def slow_stamp(c):
-    """True when the first field of <repo>/.claude/dev-team/mode is `slow`.
+    """True when the first field of <repo>/dev-team/mode is `slow`.
     Same stamp the handoff prelude writes; audit resolves the repo the way it
     always has (config repo_root, else cwd)."""
     try:

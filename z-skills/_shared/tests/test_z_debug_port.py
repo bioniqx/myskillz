@@ -143,7 +143,7 @@ class StressTests(Base):
 class PolluterTests(Base):
     def test_build_and_dependency_dirs_are_not_searched(self):
         files = {name: ": ok\n" for name in (
-            "a.test.sh", "dist/d.test.sh", ".venv/v.test.sh", ".claude/c.test.sh", "linked/l.test.sh")}
+            "a.test.sh", "dist/d.test.sh", ".venv/v.test.sh", "c.test.sh", "linked/l.test.sh")}
         repo = self.make_repo(files)
         done = self.run_cmd(["bash", POLLUTER, "-j", "1", "--cmd", "sh", "--link", "linked",
                              "pollute.out", "*.test.sh"], cwd=repo)

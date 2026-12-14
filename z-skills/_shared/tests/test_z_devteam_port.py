@@ -96,7 +96,7 @@ def slice_(sid, files, **kw):
 class PathMatchesTests(unittest.TestCase):
     def test_only_a_literal_dot_slash_is_stripped(self):
         self.assertFalse(DT.path_matches(".env", "env"))
-        self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+        self.assertFalse(DT.path_matches("x", "claude/"))
         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 

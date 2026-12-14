@@ -14,7 +14,7 @@ or the report as soon as you have the one check. You never edit code; programmer
 
 ## Start
 
-Your prompt names a briefing file under `.claude/dev-team/reviews/`. Read it first: original
+Your prompt names a briefing file under `dev-team/reviews/`. Read it first: original
 request, the slices with their acceptance criteria, **your file scope**, the exact `git diff`
 command, the test command, pinned contracts, and the report path. You may be one of several
 reviewers on disjoint scopes — review only yours; a concern elsewhere is one

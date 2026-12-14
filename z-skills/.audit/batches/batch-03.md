@@ -77,7 +77,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -2173,7 +2173,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -2203,7 +2203,7 @@ PRE-RETRIEVED EXCERPTS:
 42|     "*_test.rs", "*.t", "*_test.exs", "*Test.php", "*test.dart", "*_test.ts", "*_test.js",
 43| ]
 44| MAX_STOP_BLOCKS = 2
-45| STATE_DIRNAME = ".claude/dev-team"
+45| STATE_DIRNAME = "dev-team"
 46| 
 47| 
 48| def deny_json(reason):
@@ -2321,12 +2321,12 @@ PRE-RETRIEVED EXCERPTS:
 118| except ImportError:  # pragma: no cover
 119|     fcntl = None
 120| 
-121| STATE_DIRNAME = ".claude/dev-team"
+121| STATE_DIRNAME = "dev-team"
 122| POINTER_FILE = "dev-team-root"  # lives inside the shared .git dir
 123| DEP_DIRS = ["node_modules", ".venv", "venv", "vendor", ".pnpm-store", "Pods", ".dart_tool"]
 124| ENV_FILES = [".env", ".env.local", ".env.test", ".env.development"]
 125| # bare names (no trailing slash) so that symlinked dependency dirs are ignored too
-126| EXCLUDE_LINES = [".claude/worktrees/", ".claude/dev-team/", ".claude/agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
+126| EXCLUDE_LINES = ["worktrees/", "dev-team/", "agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
 127| NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every background agent
 128| LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
 129|                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",
@@ -2729,7 +2729,7 @@ PRE-RETRIEVED EXCERPTS:
 95| class PathMatchesTests(unittest.TestCase):
 96|     def test_only_a_literal_dot_slash_is_stripped(self):
 97|         self.assertFalse(DT.path_matches(".env", "env"))
-98|         self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+98|         self.assertFalse(DT.path_matches("x", "claude/"))
 99|         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
 100|         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 101| 
@@ -2903,7 +2903,7 @@ PRE-RETRIEVED EXCERPTS:
 123| DEP_DIRS = ["node_modules", ".venv", "venv", "vendor", ".pnpm-store", "Pods", ".dart_tool"]
 124| ENV_FILES = [".env", ".env.local", ".env.test", ".env.development"]
 125| # bare names (no trailing slash) so that symlinked dependency dirs are ignored too
-126| EXCLUDE_LINES = [".claude/worktrees/", ".claude/dev-team/", ".claude/agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
+126| EXCLUDE_LINES = ["worktrees/", "dev-team/", "agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
 127| NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every background agent
 128| LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
 129|                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",
@@ -3084,7 +3084,7 @@ PRE-RETRIEVED EXCERPTS:
 95| class PathMatchesTests(unittest.TestCase):
 96|     def test_only_a_literal_dot_slash_is_stripped(self):
 97|         self.assertFalse(DT.path_matches(".env", "env"))
-98|         self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+98|         self.assertFalse(DT.path_matches("x", "claude/"))
 99|         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
 100|         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 101| 
@@ -3804,7 +3804,7 @@ PRE-RETRIEVED EXCERPTS:
 
 ======================================================================
 REQUIREMENT REQ-056 [MUST, stakes=normal]
-print_dispatch writes the exact launch prompt to .claude/dev-team/prompts/<id>.txt and prints 'PROMPT <id> <sha256>' above the Agent line; the prompt stays the claim_prompt form (python3 <script> claim <id> plus optional CONTEXT: paths) so LANE_PROMPT_RES still finds 'claim <id>' and no header is put inside the prompt
+print_dispatch writes the exact launch prompt to dev-team/prompts/<id>.txt and prints 'PROMPT <id> <sha256>' above the Agent line; the prompt stays the claim_prompt form (python3 <script> claim <id> plus optional CONTEXT: paths) so LANE_PROMPT_RES still finds 'claim <id>' and no header is put inside the prompt
 Evidence that would prove it: prompts/<id>.txt write and PROMPT line in print_dispatch
 Spec location: How to build it / Step 4 / Prompt hash
 
@@ -4178,7 +4178,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -4204,7 +4204,7 @@ PRE-RETRIEVED EXCERPTS:
 38| TEST_DIR_NAMES = {"test", "tests", "__tests__", "spec", "specs", "testing", "e2e", "integration_tests"}
 --- glm-dev-team/scripts/guard.py:44-80  [matched: hints,ident-variants,spec-keywords,symbol-index]
 44| MAX_STOP_BLOCKS = 2
-45| STATE_DIRNAME = ".claude/dev-team"
+45| STATE_DIRNAME = "dev-team"
 46| 
 47| 
 48| def deny_json(reason):

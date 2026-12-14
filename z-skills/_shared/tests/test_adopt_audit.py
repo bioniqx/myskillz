@@ -65,13 +65,13 @@ class KeyDiscovery(IsolatedHome):
                              ("zai-underscore-0123456789", "env:Z_AI_API_KEY"))
 
     def test_claude_settings_local_is_read(self):
-        p = self.put(".claude/settings.local.json",
+        p = self.put("settings.local.json",
                      {"env": {"ZAI_API_KEY": "local-key-0123456789abcd"}})
         with self.env():
             self.assertEqual(audit.discover_key(), ("local-key-0123456789abcd", p))
 
     def test_token_field_and_short_values_are_ignored(self):
-        self.put(".claude/settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
+        self.put("settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
         with self.env():
             self.assertEqual(audit.discover_key(), (None, None))
 

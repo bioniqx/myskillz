@@ -4382,7 +4382,7 @@ PRE-RETRIEVED EXCERPTS:
 95| class PathMatchesTests(unittest.TestCase):
 96|     def test_only_a_literal_dot_slash_is_stripped(self):
 97|         self.assertFalse(DT.path_matches(".env", "env"))
-98|         self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+98|         self.assertFalse(DT.path_matches("x", "claude/"))
 99|         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
 100|         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 101| 
@@ -4636,7 +4636,7 @@ PRE-RETRIEVED EXCERPTS:
 48| class PathMatchesTests(unittest.TestCase):
 49|     def test_only_a_literal_dot_slash_is_stripped(self):
 50|         self.assertFalse(G.path_matches(".env", "env"))
-51|         self.assertFalse(G.path_matches(".claude/x", "claude/"))
+51|         self.assertFalse(G.path_matches("x", "claude/"))
 52|         self.assertTrue(G.path_matches("./src/a.py", "src/a.py"))
 53| 
 54| 
@@ -4660,8 +4660,8 @@ PRE-RETRIEVED EXCERPTS:
 72|     def test_slice_and_run_state_writes_are_denied(self):
 73|         self.assertTrue(self.denied("bash", "python3 -c \"open('.slice/red','w')\""))
 74|         self.assertTrue(self.denied("bash", "python3 -c \"from pathlib import Path; Path('.slice/red').write_text('x')\""))
-75|         self.assertTrue(self.denied("bash", "python3 -c \"open('.claude/dev-team/state.json','w')\""))
-76|         self.assertTrue(self.denied("bash", "echo x > .claude/dev-team/state.json"))
+75|         self.assertTrue(self.denied("bash", "python3 -c \"open('dev-team/state.json','w')\""))
+76|         self.assertTrue(self.denied("bash", "echo x > dev-team/state.json"))
 77| 
 78| 
 79| class ReadOnlyRoleTests(GuardCase):

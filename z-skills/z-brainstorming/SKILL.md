@@ -73,7 +73,7 @@ session and expires after six hours; the prelude prints `NOTE:` when it drops on
    `check.py approve --asked design` prints `RESULT approve yes`. The
    stdin is the human reply, or the AUTO block of the FAST pick inside `open`.
    Under SLOW the approval is `ask.py chain` printing `RESULT approve yes` where the NEXT line starts the chain; a `Width direct` or `Width short` NEXT line orders the edit itself and starts no chain.
-   PACE fast is the other exception: write `.claude/dev-team/plan.md` and run the printed `devteam.py start`. Do not wait for approve, and do not run `check.py send` on that plan.
+   PACE fast is the other exception: write `dev-team/plan.md` and run the printed `devteam.py start`. Do not wait for approve, and do not run `check.py send` on that plan.
    PACE direct and PACE short are FAST too: their NEXT line is the approval;
    implement and end with `fast-done`.
 2. Line 1 of every message you show is `Path: <Spike|Bounded|Architectural> — reason`,
@@ -114,13 +114,13 @@ file outside `.brainstorm/drafts/` until you have told your human
 partner what you intend and `check.py approve --asked design` printed
 `RESULT approve yes` on their reply. Every task, every path. The script
 rejects soft agreement; do not overrule it. PACE fast writes
-`.claude/dev-team/plan.md` and runs `devteam.py start` without that approval,
+`dev-team/plan.md` and runs `devteam.py start` without that approval,
 and PACE direct and PACE short implement without it. Under FAST an open design
 choice is decided (Mode), never put to the user.
 The one exception is the visual companion, after the user accepts it:
 its screens go to `screen_dir` under `.brainstorm/brainstorm/`.
 Parallel work is read-only: exploration, research, drafting, review
-(a sibling lane's own report file under `.claude/dev-team/`, R11, is
+(a sibling lane's own report file under `dev-team/`, R11, is
 not implementation).
 Ceremony scales with the task; R0 never does.
 
@@ -352,7 +352,7 @@ paste the drafter's tradeoff lines into it.
 toward `lanes=` and run longer than a code or web lane, so each needs
 a reason a Code/Web lane cannot meet. Briefings go to `.brainstorm/drafts/`; the
 dev-team guard lets those roles write reports only under
-`.claude/dev-team/research/` or `reviews/`, so name report paths there.
+`dev-team/research/` or `reviews/`, so name report paths there.
 Rules, one per agent:
 
 1. `z-debug-worker`: use it for one claim about CURRENT behavior that
@@ -364,12 +364,12 @@ Rules, one per agent:
    security or architecture survey needing git archaeology or read-only
    builds/tests beyond 4 hops. Spike/Architectural only, max 2 per
    task. Prompt: a briefing file with the question, angle, sibling
-   angles and report path `.claude/dev-team/research/brainstorm-<slug>-<n>.md`.
+   angles and report path `dev-team/research/brainstorm-<slug>-<n>.md`.
 3. `z-spot-reviewer`: use it after an approved Bounded change touching
    >1 file or any auth, money, data or concurrency surface (R13).
    Prompt: a briefing file with the request, approved design as
    acceptance criteria, file scope, `git diff` command, test command and
-   report path `.claude/dev-team/reviews/brainstorm-<slug>.md`.
+   report path `dev-team/reviews/brainstorm-<slug>.md`.
 
 Any other sibling agent: run
 `handoff.py borrow --self z-brainstorming --agent <name>`.
@@ -535,6 +535,6 @@ R0 still applies: no implementation until `check.py approve` printed yes, or und
 1. `check.py send` printed `RESULT send fail=0`. A FAIL is repaired, not shown. PACE fast has no design draft, so this step does not apply.
 2. Line 1 is the Path line, `Path unchanged:`, or the hand-off line.
 3. FAST sends no design message: it states its pick in one line and builds. Otherwise a design message contains `Approve this design?`, an Assumptions section, and Out of scope. Under SLOW no message carries a question mark, and the design note is the one sent with `--pick`: no `Approve this design?` line; it states the pick, why it won, the assumptions it decided, and Out of scope.
-4. No write outside `.brainstorm/drafts/` until `check.py approve --asked design` printed yes on this reply. Under SLOW `ask.py chain` prints the approval, or a `Width direct` / `Width short` NEXT line is it. PACE fast may write `.claude/dev-team/plan.md` and start devteam.
+4. No write outside `.brainstorm/drafts/` until `check.py approve --asked design` printed yes on this reply. Under SLOW `ask.py chain` prints the approval, or a `Width direct` / `Width short` NEXT line is it. PACE fast may write `dev-team/plan.md` and start devteam.
 5. The reply budget for this path is not exceeded.
 6. Each lane prompt is only the R11 slice. The rules were left in the agent file.

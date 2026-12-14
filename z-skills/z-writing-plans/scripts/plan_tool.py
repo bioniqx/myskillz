@@ -14,7 +14,7 @@ Stdlib only, Python 3.8+. Tuned on GLM-5.3-Flash; runs on every declared session
   doctor                               lane / key / model / connectivity report
   setup     [--apply]                  install the ZCode subagents (dry-run by default)
 Common: --allow WORD exempts a placeholder/portability hit. Exit 0 = OK, 1 = errors.
-A slow mode stamp (<repo>/.claude/dev-team/mode, first field 'slow') refuses the
+A slow mode stamp (<repo>/dev-team/mode, first field 'slow') refuses the
 check inline path, makes build repairs default to 3, always runs the wide-contract
 split, and makes a task body that quotes an atom with no assertion-shaped token an ERR.
 """
@@ -592,7 +592,7 @@ def atom_errs(cs, spec_path, plan):
 
 
 def slow_mode(root):
-    """True when the first field of <root>/.claude/dev-team/mode is 'slow'."""
+    """True when the first field of <root>/dev-team/mode is 'slow'."""
     try:
         with open(os.path.join(root, ".claude", "dev-team", "mode"), encoding="utf-8") as fh:
             fields = fh.readline().split()
@@ -1902,7 +1902,7 @@ def cmd_check(a):
         extra_lines = advance_block(
             "z-writing-plans", "plan-ready", seen=seen, extra=(
                 "FAST chain: skip z-dev-team's open. Run python3 %s adopt %s, then "
-                "python3 %s start .claude/dev-team/plan.md in the same turn; "
+                "python3 %s start dev-team/plan.md in the same turn; "
                 "Read z-dev-team/SKILL.md for the dispatch protocol first."
                 % (os.path.join(sibling, "devteam.py"), plan_path,
                    os.path.join(sibling, "devteam.py"))))
@@ -2067,7 +2067,7 @@ def cmd_brief(a):
 
         def recon_conventions():
             conv = []
-            for md in ("AGENTS.md", "CLAUDE.md", ".zcode/AGENTS.md", ".claude/CLAUDE.md"):
+            for md in ("AGENTS.md", "CLAUDE.md", ".zcode/AGENTS.md", "CLAUDE.md"):
                 p = os.path.join(repo, md)
                 if os.path.isfile(p):
                     conv.append((md, load(p).splitlines()))

@@ -14,7 +14,7 @@ honest. The turn cap is a stuck-run ceiling: write the report as soon as the dif
 
 ## Start
 
-Your prompt names a **briefing file** under `.claude/dev-team/reviews/`. Read it
+Your prompt names a **briefing file** under `dev-team/reviews/`. Read it
 first: it gives the original request, the slices in the batch with their acceptance
 criteria, **your file scope**, the exact `git diff` command, the test command, the
 pinned contracts, and the report path. (In the fast lane the Conductor puts the same

@@ -133,7 +133,7 @@ z-writing-plans/references/z-tuning.md, z-writing-plans/CHANGELOG.md.
 - Quote: "(its `api-key` field) and `~/.zcode/*.json`"
 - Criterion: 5 Broken reference (path is not what the prose says)
 - Why it is a defect: The client reads three named files under ~/.zcode (settings.json, auth.json, config.json), plus two under ~/.claude and ~/.zcode/v2/credentials.json; it does not read every *.json there.
-- Reproduce: `sed -n '70,72p' z-writing-plans/scripts/zai_client.py` -> "KEY_FILES = (\"~/.claude/settings.json\", \"~/.claude/settings.local.json\",", "\"~/.zcode/v2/credentials.json\", \"~/.zcode/settings.json\",", "\"~/.zcode/auth.json\", \"~/.zcode/config.json\")"
+- Reproduce: `sed -n '70,72p' z-writing-plans/scripts/zai_client.py` -> "KEY_FILES = (\"~/settings.json\", \"~/settings.local.json\",", "\"~/.zcode/v2/credentials.json\", \"~/.zcode/settings.json\",", "\"~/.zcode/auth.json\", \"~/.zcode/config.json\")"
 - Fix: "`~/.zcode/*.json`" -> "`~/.zcode/settings.json`, `~/.zcode/auth.json` and `~/.zcode/config.json`".
 - Files the fix touches: z-writing-plans/references/z-tuning.md
 

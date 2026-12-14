@@ -867,7 +867,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -889,7 +889,7 @@ PRE-RETRIEVED EXCERPTS:
 34| import sys
 35| import time
 --- glm-dev-team/scripts/guard.py:45-81  [matched: hints,ident-variants,spec-keywords]
-45| STATE_DIRNAME = ".claude/dev-team"
+45| STATE_DIRNAME = "dev-team"
 46| 
 47| 
 48| def deny_json(reason):
@@ -961,9 +961,9 @@ PRE-RETRIEVED EXCERPTS:
 268|      r"(>|>>|\bwrite(?:_text|_bytes)?\b|\bopen\s*\(|\bmv\b|\bcp\b|\brm\b)", "`.slice/` is glm-dev-team metadata"),
 269|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.slice/", "`.slice/` is glm-dev-team metadata"),
 270|     # the done/blocked markers are how `next` finds finished lanes: only the Stop gate writes them
-271|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.claude/dev-team/", "`.claude/dev-team/` is the Conductor's run state"),
-272|     (r"\.claude/dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`.claude/dev-team/` is the Conductor's run state"),
-273|     (r"\bopen\s*\(\s*['\"][^'\"]*\.claude/dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.claude/dev-team/` is the Conductor's run state"),
+271|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\dev-team/", "`dev-team/` is the Conductor's run state"),
+272|     (r"\dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`dev-team/` is the Conductor's run state"),
+273|     (r"\bopen\s*\(\s*['\"][^'\"]*\dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`dev-team/` is the Conductor's run state"),
 274|     (r"\bopen\s*\(\s*['\"][^'\"]*\.slice/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.slice/` is glm-dev-team metadata"),
 275| ]
 276| 
@@ -971,7 +971,7 @@ PRE-RETRIEVED EXCERPTS:
 278| # Only patterns naming glm-dev-team metadata run over the quote-KEPT command (`python3 -c "open('.slice/x','w')"`
 279| # must match); git/history verbs run over strip_for_scan so `grep "git push"` is not a push.
 280| def _is_meta_pat(pat):
-281|     return ".slice" in pat or ".claude/dev-team" in pat
+281|     return ".slice" in pat or "dev-team" in pat
 282| 
 283| 
 284| DEVTEAM_LANE_SUBS = {"claim", "commit-red", "commit-green", "commit-work", "commit-fast"}

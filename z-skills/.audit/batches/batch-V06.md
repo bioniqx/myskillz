@@ -203,16 +203,16 @@ PRE-RETRIEVED EXCERPTS:
 45|   {"id":"S3","title":"combo","deps":["S1","S2"],"files":["src/combo.js","tests/combo.test.js"],"risk":"low","criteria":["combo"]},
 46|   {"id":"S4","title":"also sub","deps":[],"files":["src/sub.js","tests/sub2.test.js"],"risk":"low","criteria":["x"]}]}
 --- glm-dev-team/scripts/selftest.sh:81-117  [matched: hints,path-match,spec-keywords,symbol-index]
-81| ( cd "$R/.claude/worktrees/w2" && echo "impl S2" >> src/mul.js && D commit-green S2 >/dev/null 2>&1 )
-82| check "the green commit sits on the RED commit" '(cd "$R/.claude/worktrees/w2" && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S2)")'
+81| ( cd "$R/worktrees/w2" && echo "impl S2" >> src/mul.js && D commit-green S2 >/dev/null 2>&1 )
+82| check "the green commit sits on the RED commit" '(cd "$R/worktrees/w2" && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S2)")'
 83| D dispatch S4 >/dev/null 2>&1
 84| echo "== S4 with a frozen-test modification via raw git (rejected, stays inflight, warm fix, re-integrate)"
 85| run_prog S4 w4 tests/sub2.test.js src/sub.js
-86| ( cd "$R/.claude/worktrees/w4" && echo "weakened" >> tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "sneaky" )
+86| ( cd "$R/worktrees/w4" && echo "weakened" >> tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "sneaky" )
 87| OUT=$(D integrate S4 2>&1); echo "$OUT" | head -1
 88| check "S4 rejected: frozen tests modified" '[[ "$OUT" == *"S4: REJECTED — frozen tests modified"* ]]'
 89| check "S4 still inflight (warm fix possible)" 'D status | grep -q "S4     inflight.*REJECTED:tests-modified"'
-90| ( cd "$R/.claude/worktrees/w4" && RED=$(cat .slice/red) && git checkout -q "$RED" -- tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "restore test" )
+90| ( cd "$R/worktrees/w4" && RED=$(cat .slice/red) && git checkout -q "$RED" -- tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "restore test" )
 91| OUT=$(D integrate S4 S2 2>&1); echo "$OUT" | head -2
 92| check "S4 merged after warm fix" '[[ "$OUT" == *"S4: MERGED"* ]]'
 93| check "S2 merged (green)" '[[ "$OUT" == *"S2: MERGED"* ]]'
@@ -220,24 +220,24 @@ PRE-RETRIEVED EXCERPTS:
 95| check "checkpoint due" '[[ "$OUT" == *"CHECKPOINT: DUE"* ]]'
 96| echo "== checkpoint on a detached snapshot"
 97| OUT=$(D checkpoint 2>&1); echo "$OUT" | head -2
-98| check "checkpoint uses a detached worktree" '[[ "$OUT" == *"checkpoint-1"* ]] && [ -d "$R/.claude/worktrees/checkpoint-1" ] && [ -L "$R/.claude/worktrees/checkpoint-1/node_modules" ]'
+98| check "checkpoint uses a detached worktree" '[[ "$OUT" == *"checkpoint-1"* ]] && [ -d "$R/worktrees/checkpoint-1" ] && [ -L "$R/worktrees/checkpoint-1/node_modules" ]'
 99| D checkpoint --result pass >/dev/null 2>&1
-100| check "checkpoint worktree removed" '[ ! -d "$R/.claude/worktrees/checkpoint-1" ]'
+100| check "checkpoint worktree removed" '[ ! -d "$R/worktrees/checkpoint-1" ]'
 101| echo "== review batch + add-fixes"
 102| OUT=$(D review-batch --shards 2 2>&1)
 103| check "two shards" '[[ "$OUT" == *"REVIEW r1-1"* && "$OUT" == *"REVIEW r1-2"* ]]'
-104| cat > .claude/dev-team/reviews/r1-1.report.md <<'EOF'
+104| cat > dev-team/reviews/r1-1.report.md <<'EOF'
 105| ## Review verdict: CHANGES_REQUIRED
 106| ```json
 107| {"fixes":[{"id":"F?","title":"nan","files":["src/nan.js","tests/nan.test.js"],"criteria":["nan"]}]}
 108| ```
 109| EOF
-110| OUT=$(D add-fixes .claude/dev-team/reviews/r1-1.report.md 2>&1)
+110| OUT=$(D add-fixes dev-team/reviews/r1-1.report.md 2>&1)
 111| check "fix slice F1 added and ready" '[[ "$OUT" == *"added fix slices: F1"* && "$OUT" == *"READY: "*"F1"* ]]'
 112| echo "== retry reloads footprint from plan.md"
 113| D dispatch S3 >/dev/null 2>&1
 114| run_prog S3 w5 tests/combo.test.js src/combo.js
-115| ( cd "$R/.claude/worktrees/w5" && echo hack >> src/a.js && git -c commit.gpgsign=false commit -qam "outside" )
+115| ( cd "$R/worktrees/w5" && echo hack >> src/a.js && git -c commit.gpgsign=false commit -qam "outside" )
 116| OUT=$(D integrate S3 2>&1)
 117| check "S3 footprint violation rejected" '[[ "$OUT" == *"S3: REJECTED — files outside the footprint: src/a.js"* ]]'
 --- glm-dev-team/scripts/selftest.sh:154-190  [matched: hints,path-match,spec-keywords,symbol-index]
@@ -248,12 +248,12 @@ PRE-RETRIEVED EXCERPTS:
 158| check "no incremental review / checkpoint in the spike profile" 'D ready | grep -q "REVIEW: profile spike" && D ready | grep -q "CHECKPOINT: profile spike"' 
 159| 
 160| echo "-- spike slice: claim, no tests, commit-fast, stop gate, integrate"
-161| git worktree add -q ".claude/worktrees/f1" -b wt-f1 HEAD
-162| ( cd "$R2/.claude/worktrees/f1" && D claim S1 > "$R2/claim-S1.out" 2>&1 )
+161| git worktree add -q "worktrees/f1" -b wt-f1 HEAD
+162| ( cd "$R2/worktrees/f1" && D claim S1 > "$R2/claim-S1.out" 2>&1 )
 163| check "briefing announces the spike slice" 'grep -q "SPIKE SLICE — no tests required" "$R2/claim-S1.out"'
 164| check "briefing defers lint/typecheck/build" 'grep -q "DEFERRED to one final full gate" "$R2/claim-S1.out"'
-165| check "claim wrote the notest/fast markers" '[ -f "$R2/.claude/worktrees/f1/.slice/notest" ] && [ "$(cat "$R2/.claude/worktrees/f1/.slice/fast")" = 4 ]'
-166| W="$R2/.claude/worktrees/f1"
+165| check "claim wrote the notest/fast markers" '[ -f "$R2/worktrees/f1/.slice/notest" ] && [ "$(cat "$R2/worktrees/f1/.slice/fast")" = 4 ]'
+166| W="$R2/worktrees/f1"
 167| stopmsg() { (cd "$W" && printf "{\"cwd\":\"%s\",\"last_assistant_message\":\"%s\"}" "$PWD" "$1" | python3 "$G" stop) 2>&1; }
 168| check "stop gate blocks a spike slice with nothing committed" '[[ "$(stopmsg "## Status: Complete -- ## Gate: ran it")" == *"nothing committed yet"* ]]' 
 169| ( cd "$W" && echo "impl" > src/one.js && D commit-fast "low risk" > "$R2/cf.out" 2>&1 )
@@ -267,8 +267,8 @@ PRE-RETRIEVED EXCERPTS:
 177| OUT=$(D next S1 2>&1)
 178| check "next merged the untested slice and labelled it SPIKE" '[[ "$OUT" == *"S1: MERGED"* && "$OUT" == *"SPIKE — no tests"* ]]'
 179| check "next reports S2 still in flight" '[[ "$OUT" == *"1 in flight"* ]]'
-180| ( cd "$R2/.claude/worktrees" && git -C "$R2" worktree add -q "$R2/.claude/worktrees/f2" -b wt-f2 HEAD )
-181| ( cd "$R2/.claude/worktrees/f2" && D claim S2 >/dev/null 2>&1 && mktest tests/two.test.js two && D commit-red "high risk" >/dev/null 2>&1 && echo impl > src/two.js && D commit-green "high risk" >/dev/null 2>&1 )
+180| ( cd "$R2/worktrees" && git -C "$R2" worktree add -q "$R2/worktrees/f2" -b wt-f2 HEAD )
+181| ( cd "$R2/worktrees/f2" && D claim S2 >/dev/null 2>&1 && mktest tests/two.test.js two && D commit-red "high risk" >/dev/null 2>&1 && echo impl > src/two.js && D commit-green "high risk" >/dev/null 2>&1 )
 182| OUT=$(D next S2 2>&1)
 183| check "next merged the high-risk slice from its one lane and ran the endgame" '[[ "$OUT" == *"S2: MERGED"* && "$OUT" == *"DAG EXHAUSTED"* ]]'
 184| check "endgame auto-started the final review on the spot reviewer" '[[ "$OUT" == *"=== REVIEW r1"* && "$OUT" == *"subagent_type: glm-spot-reviewer"* ]]' 
@@ -306,21 +306,21 @@ PRE-RETRIEVED EXCERPTS:
 232|   printf ']}\n```\n'; } > plan.md
 233| D init plan.md >/dev/null 2>&1
 234| D dispatch S1 >/dev/null 2>&1
-235| git worktree add -q .claude/worktrees/h1 -b h1 HEAD
-236| ( cd "$R8/.claude/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mkdir -p src && mktest tests/f1.test.js f1 && D commit-red s1 >/dev/null 2>&1 && echo i > src/f1.js && D commit-green s1 >/dev/null 2>&1 )
+235| git worktree add -q worktrees/h1 -b h1 HEAD
+236| ( cd "$R8/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mkdir -p src && mktest tests/f1.test.js f1 && D commit-red s1 >/dev/null 2>&1 && echo i > src/f1.js && D commit-green s1 >/dev/null 2>&1 )
 237| OUT=$(D next S1 --shards 8 2>&1)
 238| NAG=$(( $(printf '%s' "$OUT" | grep -c "=== DISPATCH") + $(printf '%s' "$OUT" | grep -c "=== REVIEW") ))
 239| check "next stays inside the concurrency limit (dispatch+review <= 15)" '[ "$NAG" -le 15 ] && [ "$NAG" -gt 1 ]'
 240| slotcap() { D ready | sed -n 's/.*free of \([0-9]*\) .*slots.*/\1/p' | head -1; }
 241| CAP_OPEN=$(slotcap)
-242| for f in "$R8"/.claude/dev-team/reviews/r1*.md; do case "$f" in *.report.md) ;; *) printf "x" > "${f%.md}.report.md";; esac; done
+242| for f in "$R8"/dev-team/reviews/r1*.md; do case "$f" in *.report.md) ;; *) printf "x" > "${f%.md}.report.md";; esac; done
 243| CAP_CLOSED=$(slotcap)
 244| check "an open review batch cannot starve the programmers forever" '[ -n "$CAP_OPEN" ] && [ -n "$CAP_CLOSED" ] && [ "$CAP_CLOSED" -gt "$CAP_OPEN" ]'
 --- glm-dev-team/scripts/selftest.sh:587-623  [matched: hints,path-match,spec-keywords,symbol-index]
-587| check "an glm-investigator CAN write its research report" '[[ "$(eq "$RF/.claude/dev-team/research/X1.md")" == *"\"allow\""* ]]'
+587| check "an glm-investigator CAN write its research report" '[[ "$(eq "$RF/dev-team/research/X1.md")" == *"\"allow\""* ]]'
 588| eqa() { printf '{"cwd":"%s","agent_type":"%s","tool_input":{"file_path":"%s"}}' "$RF" "$1" "$2" | python3 "$G" edit-ro; }
-589| check "the glm-team-leader CAN write plan.md (PLANNING mode was broken in v3.1)" '[[ "$(eqa glm-team-leader "$RF/.claude/dev-team/plan.md")" == *"\"allow\""* ]]'
-590| check "a glm-code-reviewer identified by agent_type still cannot" '[[ "$(eqa glm-code-reviewer "$RF/.claude/dev-team/plan.md")" == *"read-only"* ]]'
+589| check "the glm-team-leader CAN write plan.md (PLANNING mode was broken in v3.1)" '[[ "$(eqa glm-team-leader "$RF/dev-team/plan.md")" == *"\"allow\""* ]]'
+590| check "a glm-code-reviewer identified by agent_type still cannot" '[[ "$(eqa glm-code-reviewer "$RF/dev-team/plan.md")" == *"read-only"* ]]'
 591| 
 592| echo "== v3.1 the vacuous-test check matches assertion CALLS, not English words"
 593| vac() { python3 -c "
@@ -537,7 +537,7 @@ PRE-RETRIEVED EXCERPTS:
 48| class PathMatchesTests(unittest.TestCase):
 49|     def test_only_a_literal_dot_slash_is_stripped(self):
 50|         self.assertFalse(G.path_matches(".env", "env"))
-51|         self.assertFalse(G.path_matches(".claude/x", "claude/"))
+51|         self.assertFalse(G.path_matches("x", "claude/"))
 52|         self.assertTrue(G.path_matches("./src/a.py", "src/a.py"))
 53| 
 54| 
@@ -561,8 +561,8 @@ PRE-RETRIEVED EXCERPTS:
 72|     def test_slice_and_run_state_writes_are_denied(self):
 73|         self.assertTrue(self.denied("bash", "python3 -c \"open('.slice/red','w')\""))
 74|         self.assertTrue(self.denied("bash", "python3 -c \"from pathlib import Path; Path('.slice/red').write_text('x')\""))
-75|         self.assertTrue(self.denied("bash", "python3 -c \"open('.claude/dev-team/state.json','w')\""))
-76|         self.assertTrue(self.denied("bash", "echo x > .claude/dev-team/state.json"))
+75|         self.assertTrue(self.denied("bash", "python3 -c \"open('dev-team/state.json','w')\""))
+76|         self.assertTrue(self.denied("bash", "echo x > dev-team/state.json"))
 77| 
 78| 
 79| class ReadOnlyRoleTests(GuardCase):

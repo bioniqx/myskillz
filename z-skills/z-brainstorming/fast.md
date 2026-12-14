@@ -31,7 +31,7 @@ asked.
 
 Do not write the eight-heading spec. Do not call z-writing-plans. A
 design-only request stops after a short answer. A request that asks to
-build writes `.claude/dev-team/plan.md` in this same turn: one json fence,
+build writes `dev-team/plan.md` in this same turn: one json fence,
 `profile` balanced (not turbo or spike), `commands.test` and
 `commands.test_file` copied from the repo (not `none`),
 one slice for one behavior, at most 3 slices when their files do not

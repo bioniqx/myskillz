@@ -213,11 +213,11 @@ NEW = '''class BrainstormModeTests(unittest.TestCase):
 
     def test_brainstorm_mode_reads_the_brainstorm_stamp_first(self):
         self.chdir_repo((".brainstorm/drafts/mode.json", '{"mode": "fast"}\\n'),
-                        (".claude/dev-team/mode", "slow 1\\n"))
+                        ("dev-team/mode", "slow 1\\n"))
         self.assertEqual(self.mode(), "fast")
 
     def test_the_repo_stamp_is_read_when_mode_json_is_absent(self):
-        self.chdir_repo((".claude/dev-team/mode", "slow 1795679871\\n"))
+        self.chdir_repo(("dev-team/mode", "slow 1795679871\\n"))
         self.assertEqual(self.mode(), "slow")
 
     def test_a_stored_normal_is_empty(self):

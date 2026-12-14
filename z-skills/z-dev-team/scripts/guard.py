@@ -12,7 +12,7 @@
                     nobody will answer.
   guard.py stop     Stop                                (z-programmer): RED committed, GREEN after RED, tree clean,
                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-                    `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+                    `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
                     next` finds finished programmers without the Conductor relaying ids.
   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/z-investigator): writes only under
                     reviews/, research/, agent memory — and plan.md for the z-team-leader.
@@ -45,7 +45,7 @@ TEST_FILE_PATTERNS = [
     "*_test.rs", "*.t", "*_test.exs", "*Test.php", "*test.dart", "*_test.ts", "*_test.js",
 ]
 MAX_STOP_BLOCKS = 2
-STATE_DIRNAME = ".claude/dev-team"
+STATE_DIRNAME = "dev-team"
 
 
 def deny_json(reason):
@@ -271,9 +271,9 @@ BASH_DENY = [
      r"(>|>>|\bwrite(?:_text|_bytes)?\b|\bopen\s*\(|\bmv\b|\bcp\b|\brm\b)", "`.slice/` is z-dev-team metadata"),
     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.slice/", "`.slice/` is z-dev-team metadata"),
     # the done/blocked markers are how `next` finds finished lanes: only the Stop gate writes them
-    (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.claude/dev-team/", "`.claude/dev-team/` is the Conductor's run state"),
-    (r"\.claude/dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`.claude/dev-team/` is the Conductor's run state"),
-    (r"\bopen\s*\(\s*['\"][^'\"]*\.claude/dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.claude/dev-team/` is the Conductor's run state"),
+    (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\dev-team/", "`dev-team/` is the Conductor's run state"),
+    (r"\dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`dev-team/` is the Conductor's run state"),
+    (r"\bopen\s*\(\s*['\"][^'\"]*\dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`dev-team/` is the Conductor's run state"),
     (r"\bopen\s*\(\s*['\"][^'\"]*\.slice/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.slice/` is z-dev-team metadata"),
 ]
 
@@ -281,7 +281,7 @@ BASH_DENY = [
 # Only patterns naming z-dev-team metadata run over the quote-KEPT command (`python3 -c "open('.slice/x','w')"`
 # must match); git/history verbs run over strip_for_scan so `grep "git push"` is not a push.
 def _is_meta_pat(pat):
-    return ".slice" in pat or ".claude/dev-team" in pat
+    return ".slice" in pat or "dev-team" in pat
 
 
 DEVTEAM_LANE_SUBS = {"claim", "commit-red", "commit-green", "commit-work", "commit-fast",
@@ -1038,7 +1038,7 @@ def guard_perm(inp):
 # ----------------------------------------------------------------------------- stop gate
 
 def write_marker(wt, sd, sid, kind, note=""):
-    """Tell the Conductor's engine this lane is finished: `<root>/.claude/dev-team/slices/<id>.done`
+    """Tell the Conductor's engine this lane is finished: `<root>/dev-team/slices/<id>.done`
     (or `.blocked`). Best effort — `devteam next <id>` remains the manual fallback."""
     try:
         (sd / "stop_blocks").unlink()   # the lane is finished: a resume after a rejection is gated afresh
@@ -1226,12 +1226,12 @@ def block(blocks_file, blocks, problems):
 
 # ----------------------------------------------------------------------------- read-only roles
 
-# Reports and memory only. `.claude/dev-team/` as a whole is NOT writable by a read-only role:
+# Reports and memory only. `dev-team/` as a whole is NOT writable by a read-only role:
 # state.json, briefs/ and slices/ are what the scheduler and the integrator trust. plan.md is the
 # z-team-leader's deliverable (PLANNING / PLAN ADOPTION), so that one role may write it.
-RO_WRITE_ALLOW = ("/.claude/dev-team/reviews/", "/.claude/dev-team/research/",
-                  "/.claude/agent-memory/", "/.claude/agent-memory-local/")
-LEADER_WRITE_ALLOW = ("/.claude/dev-team/plan.md", "/.claude/dev-team/plan-", "/.claude/dev-team/plan_")
+RO_WRITE_ALLOW = ("/dev-team/reviews/", "/dev-team/research/",
+                  "/agent-memory/", "/agent-memory-local/")
+LEADER_WRITE_ALLOW = ("/dev-team/plan.md", "/dev-team/plan-", "/dev-team/plan_")
 
 
 def guard_edit_ro(inp):
@@ -1247,8 +1247,8 @@ def guard_edit_ro(inp):
     agent = (inp.get("agent_type") or "").lower()
     if any(seg in norm for seg in LEADER_WRITE_ALLOW) and agent == "z-team-leader":
         allow("z-dev-team: the z-team-leader's plan")
-    deny(f"This role is read-only, and may write only its own report under .claude/dev-team/reviews/ "
-         f"or .claude/dev-team/research/ (plus its memory dir; the z-team-leader also writes plan.md). "
+    deny(f"This role is read-only, and may write only its own report under dev-team/reviews/ "
+         f"or dev-team/research/ (plus its memory dir; the z-team-leader also writes plan.md). "
          f"`{os.path.basename(path)}` is neither — the run state and other agents' briefings are off limits. "
          "Report findings; a z-programmer applies fixes.")
 

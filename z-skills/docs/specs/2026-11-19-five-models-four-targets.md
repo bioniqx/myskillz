@@ -15,7 +15,7 @@ Two existing flows are widened; no new subsystem.
    agents follow the session model, no lane is promoted, decisions close in scripts. A pro or
    Claude session is addressed truthfully instead of being told it is GLM flash.
 2. Install layer. A new install-all.sh fronts the existing install-zcode.sh and adds three
-   targets: ~/.agents/skills, ~/.claude/skills and ~/.config/opencode/skills. The zcode target
+   targets: ~/.agents/skills, ~/skills and ~/.config/opencode/skills. The zcode target
    keeps its richer installer (agents, commands, manifest, flash pin) unchanged.
 
 ## Components
@@ -90,7 +90,7 @@ Repo-internal; every claim was read this session.
 
 ## Assumptions
 
-- The claude-*, oc-* and hybrid-* folders in ~/.claude/skills and ~/.config/opencode/skills
+- The claude-*, oc-* and hybrid-* folders in ~/skills and ~/.config/opencode/skills
   belong to sibling repos and stay untouched.
 - The vendored gamedev bundle and the .audit folder are neither edited nor installed.
 - No numeric speed or price claim for DeepSeek or Sonnet models is added anywhere.

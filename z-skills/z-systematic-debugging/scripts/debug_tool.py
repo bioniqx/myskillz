@@ -113,7 +113,7 @@ def repo_root(d="."):
 
 
 def stamp_mode(root):
-    """First field of <root>/.claude/dev-team/mode: fast, slow, or empty."""
+    """First field of <root>/dev-team/mode: fast, slow, or empty."""
     try:
         with open(os.path.join(root, ".claude", "dev-team", "mode"), encoding="utf-8") as fh:
             first = fh.readline().split()

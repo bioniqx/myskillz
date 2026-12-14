@@ -115,7 +115,7 @@ Acceptance:
 
 - Whether the fan-out endpoint serves glm-5.4 is unverified: one probe this session returned
   HTTP 429 code 1113 "Insufficient balance or no resource package. Please recharge." from the
-  first key the client finds (in ~/.claude/settings.json). Inferred: with that key first in the
+  first key the client finds (in ~/settings.json). Inferred: with that key first in the
   lookup order, the api lane of every fan-out skill fails on this machine until the key is fixed.
 - Claude Sonnet 5.5 cannot be exercised on this host; its tier is checked statically only.
 - No per-model benchmark is run. Behavioural rules stay conditional on the model in session and

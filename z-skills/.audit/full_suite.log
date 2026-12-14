@@ -86,7 +86,7 @@ ResourceWarning: Enable tracemalloc to get the object allocation traceback
 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/case.py:695: ResourceWarning: unclosed file <_io.TextIOWrapper name=3 encoding='utf-8'>
   self.doCleanups()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-.....................................................F...................................................../Users/yamazaki-ethan/Documents/Projects/skillz/glm-skills/glm-dev-team/scripts/guard.py:1555: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/l4/48fg5b455w3bsnxplc4zbvzr0000gn/T/tmp2cazhwuv/.claude/dev-team/prompts/S1.txt' mode='r' encoding='utf-8'>
+.....................................................F...................................................../Users/yamazaki-ethan/Documents/Projects/skillz/glm-skills/glm-dev-team/scripts/guard.py:1555: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/l4/48fg5b455w3bsnxplc4zbvzr0000gn/T/tmp2cazhwuv/dev-team/prompts/S1.txt' mode='r' encoding='utf-8'>
   expected = open(path, encoding="utf-8").read()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ...................................F.../Users/yamazaki-ethan/Documents/Projects/skillz/glm-skills/_shared/tests/test_install_zcode.py:119: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/l4/48fg5b455w3bsnxplc4zbvzr0000gn/T/tmpq6e65f7x/.zcode/agents/glm-code-reviewer.md' mode='r' encoding='utf-8'>

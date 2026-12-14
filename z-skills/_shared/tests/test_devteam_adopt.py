@@ -146,7 +146,7 @@ class AdoptWritingPlan(unittest.TestCase):
         self.assertIn("T04 chore files=1 deps=T01 steps=2 criteria=2", out)
         self.assertIn("NOTE: commands.test is none", out)   # no --test: the conductor must fill it in
         self.assertIn("NEXT: python3 ", out)
-        self.assertIn("start .claude/dev-team/plan.md", out)
+        self.assertIn("start dev-team/plan.md", out)
         plan = devteam.extract_plan(str(self.dest))
         text = self.dest.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("# Widget refactor"))     # the original is kept verbatim
@@ -178,7 +178,7 @@ class AdoptWritingPlan(unittest.TestCase):
         self.assertEqual(by["T04"]["criteria"], ["Run the installer tests", "Commit"])
         self.assertEqual(out.count("reads as process"), 1)
         self.assertIn("NOTE: every step of T04 reads as process (run, commit) — sharpen "
-                      "their `criteria` in .claude/dev-team/plan.md before `start`.", out)
+                      "their `criteria` in dev-team/plan.md before `start`.", out)
 
     def test_each_lane_gets_its_own_task_body_as_context(self):
         self.adopt(four_task_plan())

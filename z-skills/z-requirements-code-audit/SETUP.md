@@ -32,7 +32,7 @@ export ANTHROPIC_AUTH_TOKEN=$ZAI_API_KEY      # for the harness itself
 With a `deepseek` pin in `~/.zcode/z-flash`, export `DEEPSEEK_API_KEY=<your DeepSeek key>` instead: the client ignores `ZAI_API_KEY` there. `audit.py doctor` names the key it needs.
 
 `audit.py` also reads the key from `~/.zcode/*.json` — the v2 credentials file
-`~/.zcode/v2/credentials.json` via its `api-key` field — and from `~/.claude/settings.json`, only from
+`~/.zcode/v2/credentials.json` via its `api-key` field — and from `~/settings.json`, only from
 fields whose name says they hold one (`apiKey`, `ANTHROPIC_AUTH_TOKEN`, `api-key`, …), never by
 scanning strings.
 

@@ -867,7 +867,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -889,7 +889,7 @@ PRE-RETRIEVED EXCERPTS:
 34| import sys
 35| import time
 --- glm-dev-team/scripts/guard.py:45-81  [matched: hints,ident-variants,spec-keywords]
-45| STATE_DIRNAME = ".claude/dev-team"
+45| STATE_DIRNAME = "dev-team"
 46| 
 47| 
 48| def deny_json(reason):
@@ -961,9 +961,9 @@ PRE-RETRIEVED EXCERPTS:
 268|      r"(>|>>|\bwrite(?:_text|_bytes)?\b|\bopen\s*\(|\bmv\b|\bcp\b|\brm\b)", "`.slice/` is glm-dev-team metadata"),
 269|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.slice/", "`.slice/` is glm-dev-team metadata"),
 270|     # the done/blocked markers are how `next` finds finished lanes: only the Stop gate writes them
-271|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\.claude/dev-team/", "`.claude/dev-team/` is the Conductor's run state"),
-272|     (r"\.claude/dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`.claude/dev-team/` is the Conductor's run state"),
-273|     (r"\bopen\s*\(\s*['\"][^'\"]*\.claude/dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.claude/dev-team/` is the Conductor's run state"),
+271|     (r"(>|>>|\bmv\b|\bcp\b|\btee\b|\btouch\b|\bwrite(?:_text|_bytes)?\s*\()[^\n]*\dev-team/", "`dev-team/` is the Conductor's run state"),
+272|     (r"\dev-team/[^\n]*\bwrite(?:_text|_bytes)?\s*\(", "`dev-team/` is the Conductor's run state"),
+273|     (r"\bopen\s*\(\s*['\"][^'\"]*\dev-team/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`dev-team/` is the Conductor's run state"),
 274|     (r"\bopen\s*\(\s*['\"][^'\"]*\.slice/[^'\"]*['\"]\s*,\s*['\"][wax+]", "`.slice/` is glm-dev-team metadata"),
 275| ]
 276| 
@@ -971,7 +971,7 @@ PRE-RETRIEVED EXCERPTS:
 278| # Only patterns naming glm-dev-team metadata run over the quote-KEPT command (`python3 -c "open('.slice/x','w')"`
 279| # must match); git/history verbs run over strip_for_scan so `grep "git push"` is not a push.
 280| def _is_meta_pat(pat):
-281|     return ".slice" in pat or ".claude/dev-team" in pat
+281|     return ".slice" in pat or "dev-team" in pat
 282| 
 283| 
 284| DEVTEAM_LANE_SUBS = {"claim", "commit-red", "commit-green", "commit-work", "commit-fast"}
@@ -1558,7 +1558,7 @@ PRE-RETRIEVED EXCERPTS:
 
 ======================================================================
 REQUIREMENT REQ-039 [MUST, stakes=normal]
-devteam.py gains an atoms subcommand: it reads the plan's request field or stdin when no plan exists, runs the mechanical extractor, prints NEXT: for the one Flash call, and on --check writes .claude/dev-team/atoms.json
+devteam.py gains an atoms subcommand: it reads the plan's request field or stdin when no plan exists, runs the mechanical extractor, prints NEXT: for the one Flash call, and on --check writes dev-team/atoms.json
 Evidence that would prove it: atoms subcommand in devteam.py writing atoms.json
 Spec location: How to build it / Step 4 / Atoms and plan-lint
 
@@ -2208,7 +2208,7 @@ PRE-RETRIEVED EXCERPTS:
 95| class PathMatchesTests(unittest.TestCase):
 96|     def test_only_a_literal_dot_slash_is_stripped(self):
 97|         self.assertFalse(DT.path_matches(".env", "env"))
-98|         self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+98|         self.assertFalse(DT.path_matches("x", "claude/"))
 99|         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
 100|         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 101| 
@@ -2531,7 +2531,7 @@ PRE-RETRIEVED EXCERPTS:
 
 ======================================================================
 REQUIREMENT REQ-041 [MUST, stakes=normal]
-cmd_start runs plan-lint before do_dispatch; on FAIL it prints the lines and does not dispatch; the conductor may run atoms --check and edit plan.md twice with the attempt count in .claude/dev-team/plan-lint.count; on the third failure start prints 'ASK the user' and still does not dispatch; the conductor does not rewrite the plan from memory
+cmd_start runs plan-lint before do_dispatch; on FAIL it prints the lines and does not dispatch; the conductor may run atoms --check and edit plan.md twice with the attempt count in dev-team/plan-lint.count; on the third failure start prints 'ASK the user' and still does not dispatch; the conductor does not rewrite the plan from memory
 Evidence that would prove it: plan-lint gate in cmd_start with count file and ASK-the-user branch
 Spec location: How to build it / Step 4 / Atoms and plan-lint
 
@@ -2907,7 +2907,7 @@ PRE-RETRIEVED EXCERPTS:
 
 ======================================================================
 REQUIREMENT REQ-042 [MUST, stakes=normal]
-cmd_probe also writes its stdout to .claude/dev-team/probe.txt, and the leader prompt for a fresh planning call is the request, atoms.json, and that probe stdout
+cmd_probe also writes its stdout to dev-team/probe.txt, and the leader prompt for a fresh planning call is the request, atoms.json, and that probe stdout
 Evidence that would prove it: probe.txt written in cmd_probe; leader prompt built from request + atoms + probe
 Spec location: How to build it / Step 4 / Atoms and plan-lint
 
@@ -3521,7 +3521,7 @@ PRE-RETRIEVED EXCERPTS:
 95| class PathMatchesTests(unittest.TestCase):
 96|     def test_only_a_literal_dot_slash_is_stripped(self):
 97|         self.assertFalse(DT.path_matches(".env", "env"))
-98|         self.assertFalse(DT.path_matches(".claude/x", "claude/"))
+98|         self.assertFalse(DT.path_matches("x", "claude/"))
 99|         self.assertTrue(DT.path_matches("./src/a.py", "src/a.py"))
 100|         self.assertTrue(DT.path_matches("src/a/b.py", "./src/"))
 101| 
@@ -4689,12 +4689,12 @@ PRE-RETRIEVED EXCERPTS:
 118| except ImportError:  # pragma: no cover
 119|     fcntl = None
 120| 
-121| STATE_DIRNAME = ".claude/dev-team"
+121| STATE_DIRNAME = "dev-team"
 122| POINTER_FILE = "dev-team-root"  # lives inside the shared .git dir
 123| DEP_DIRS = ["node_modules", ".venv", "venv", "vendor", ".pnpm-store", "Pods", ".dart_tool"]
 124| ENV_FILES = [".env", ".env.local", ".env.test", ".env.development"]
 125| # bare names (no trailing slash) so that symlinked dependency dirs are ignored too
-126| EXCLUDE_LINES = [".claude/worktrees/", ".claude/dev-team/", ".claude/agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
+126| EXCLUDE_LINES = ["worktrees/", "dev-team/", "agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
 127| NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every background agent
 128| LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
 129|                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",

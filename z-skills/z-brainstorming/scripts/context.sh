@@ -26,8 +26,8 @@ fi
 echo "harness: $harness"
 LANE_DEF=2
 _root=$(git rev-parse --show-toplevel 2>/dev/null || true)
-if [ -n "$_root" ] && [ -f "$_root/.claude/dev-team/mode" ]; then
-  read -r _lmode _ < "$_root/.claude/dev-team/mode" || _lmode=fast
+if [ -n "$_root" ] && [ -f "$_root/dev-team/mode" ]; then
+  read -r _lmode _ < "$_root/dev-team/mode" || _lmode=fast
   [ "$_lmode" = "slow" ] && LANE_DEF=3
 fi
 echo "caps: lanes=$(c8 "${OC_MAX_LANES:-$LANE_DEF}" "$LANE_DEF") (default $LANE_DEF, hard max 3)"

@@ -357,7 +357,7 @@ PRE-RETRIEVED EXCERPTS:
 48| class PathMatchesTests(unittest.TestCase):
 49|     def test_only_a_literal_dot_slash_is_stripped(self):
 50|         self.assertFalse(G.path_matches(".env", "env"))
-51|         self.assertFalse(G.path_matches(".claude/x", "claude/"))
+51|         self.assertFalse(G.path_matches("x", "claude/"))
 52|         self.assertTrue(G.path_matches("./src/a.py", "src/a.py"))
 53| 
 54| 
@@ -381,8 +381,8 @@ PRE-RETRIEVED EXCERPTS:
 72|     def test_slice_and_run_state_writes_are_denied(self):
 73|         self.assertTrue(self.denied("bash", "python3 -c \"open('.slice/red','w')\""))
 74|         self.assertTrue(self.denied("bash", "python3 -c \"from pathlib import Path; Path('.slice/red').write_text('x')\""))
-75|         self.assertTrue(self.denied("bash", "python3 -c \"open('.claude/dev-team/state.json','w')\""))
-76|         self.assertTrue(self.denied("bash", "echo x > .claude/dev-team/state.json"))
+75|         self.assertTrue(self.denied("bash", "python3 -c \"open('dev-team/state.json','w')\""))
+76|         self.assertTrue(self.denied("bash", "echo x > dev-team/state.json"))
 77| 
 78| 
 79| class ReadOnlyRoleTests(GuardCase):
@@ -402,7 +402,7 @@ PRE-RETRIEVED EXCERPTS:
 12|                     nobody will answer.
 13|   guard.py stop     Stop                                (glm-programmer): RED committed, GREEN after RED, tree clean,
 14|                     real evidence under `## Gate:` for evidence-gated kinds. When the gate passes it writes a
-15|                     `<root>/.claude/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
+15|                     `<root>/dev-team/slices/<id>.done` marker (or `.blocked`), which is how `devteam
 16|                     next` finds finished programmers without the Conductor relaying ids.
 17|   guard.py edit-ro  PreToolUse Edit|Write|NotebookEdit  (reviewer/leader/glm-investigator): writes only under
 18|                     reviews/, research/, agent memory — and plan.md for the glm-team-leader.
@@ -432,7 +432,7 @@ PRE-RETRIEVED EXCERPTS:
 42|     "*_test.rs", "*.t", "*_test.exs", "*Test.php", "*test.dart", "*_test.ts", "*_test.js",
 43| ]
 44| MAX_STOP_BLOCKS = 2
-45| STATE_DIRNAME = ".claude/dev-team"
+45| STATE_DIRNAME = "dev-team"
 46| 
 47| 
 48| def deny_json(reason):
@@ -564,13 +564,13 @@ PRE-RETRIEVED EXCERPTS:
 65|                              ("zai-underscore-0123456789", "env:Z_AI_API_KEY"))
 66| 
 67|     def test_claude_settings_local_is_read(self):
-68|         p = self.put(".claude/settings.local.json",
+68|         p = self.put("settings.local.json",
 69|                      {"env": {"ZAI_API_KEY": "local-key-0123456789abcd"}})
 70|         with self.env():
 71|             self.assertEqual(audit.discover_key(), ("local-key-0123456789abcd", p))
 72| 
 73|     def test_token_field_and_short_values_are_ignored(self):
-74|         self.put(".claude/settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
+74|         self.put("settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
 75|         with self.env():
 76|             self.assertEqual(audit.discover_key(), (None, None))
 77| 
@@ -838,7 +838,7 @@ PRE-RETRIEVED EXCERPTS:
 80| 
 81|     def test_file_order(self):
 82|         self.put(".zcode/auth.json", {"key": "y" * 20})
-83|         self.put(".claude/settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
+83|         self.put("settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
 84|         self.assertEqual(zai_client.find_key(), ("c" * 20, self.put and
 85|                          os.path.join(self.home, ".claude", "settings.json")))
 86| 
@@ -849,7 +849,7 @@ PRE-RETRIEVED EXCERPTS:
 91|         self.assertEqual(zai_client.find_key(), ("z" * 20, "env:ZAI_API_KEY"))
 92| 
 93|     def test_field_filter(self):
-94|         self.put(".claude/settings.json",
+94|         self.put("settings.json",
 95|                  {"env": {"token": "t" * 30,
 96|                           "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic"},
 97|                   "apiKey": "short"})
@@ -889,7 +889,7 @@ PRE-RETRIEVED EXCERPTS:
 131|         self.assertEqual(zai_client.find_key(("ANTHROPIC_API_KEY",)), (None, None))
 132| 
 133|     def test_settings_field_never_used(self):
-134|         self.put(".claude/settings.json", {"env": {"ANTHROPIC_API_KEY": "a" * 20}})
+134|         self.put("settings.json", {"env": {"ANTHROPIC_API_KEY": "a" * 20}})
 135|         self.assertEqual(zai_client.find_key(), (None, None))
 136| 
 137|     def test_auth_token_still_used(self):

@@ -64,16 +64,16 @@ check "the launch prompt names context paths" '[[ "$OUT" == *"claim S2 CONTEXT: 
 
 run_prog() { # id wt testfile srcfile [red|green]
   local id=$1 wt=$2 t=$3 f=$4 mode=${5:-slice}
-  ( cd "$R" && git worktree add -q ".claude/worktrees/$wt" -b "worktree-$wt" HEAD ) || return 1
-  ( cd "$R/.claude/worktrees/$wt" && D claim "$id" > "$R/claim-$id.out" 2>&1 || exit 1
+  ( cd "$R" && git worktree add -q "worktrees/$wt" -b "worktree-$wt" HEAD ) || return 1
+  ( cd "$R/worktrees/$wt" && D claim "$id" > "$R/claim-$id.out" 2>&1 || exit 1
     if [[ "$mode" != green ]]; then mktest "$t" "$id" && D commit-red "$id" >/dev/null 2>&1 || exit 1; fi
     if [[ "$mode" != red ]]; then echo "impl $id" >> "$f" && D commit-green "$id" >/dev/null 2>&1 || exit 1; fi )
 }
 echo "== S1 slice"
 run_prog S1 w1 tests/sub.test.js src/sub.js
 check "claim printed isolation prefix" 'grep -q "PORT=4001 DB_SUFFIX=_s1 TMPDIR=.slice/tmp" "$R/claim-S1.out"'
-check "node_modules symlinked and not stray" '[ -L "$R/.claude/worktrees/w1/node_modules" ] && [ -z "$(cd "$R/.claude/worktrees/w1" && git status --porcelain | grep node_modules)" ]'
-check "stop hook allows a finished slice" '(cd "$R/.claude/worktrees/w1" && printf "{\"cwd\":\"%s\",\"last_assistant_message\":\"## Status: Complete -- ## Criteria: sub works -> test sub -- met -- ## Gate: node --test tests/sub.test.js -> ok\"}" "$PWD" | python3 "$G" stop) >/dev/null 2>&1'
+check "node_modules symlinked and not stray" '[ -L "$R/worktrees/w1/node_modules" ] && [ -z "$(cd "$R/worktrees/w1" && git status --porcelain | grep node_modules)" ]'
+check "stop hook allows a finished slice" '(cd "$R/worktrees/w1" && printf "{\"cwd\":\"%s\",\"last_assistant_message\":\"## Status: Complete -- ## Criteria: sub works -> test sub -- met -- ## Gate: node --test tests/sub.test.js -> ok\"}" "$PWD" | python3 "$G" stop) >/dev/null 2>&1'
 echo "== S2 one lane: RED then GREEN in the same worktree"
 run_prog S2 w2 tests/mul.test.js src/mul.js red
 check "balanced keeps the RED verification run for a HIGH-RISK slice" 'grep -q "confirm right-reason failures" "$R/claim-S2.out"' 
@@ -81,16 +81,16 @@ OUT=$(D integrate S1 S2 2>&1); echo "$OUT" | head -2
 check "S1 merged (signing+hooks off)" '[[ "$OUT" == *"S1: MERGED"* ]]'
 check "S2 waits for the implementation commit" '[[ "$OUT" == *"S2: REJECTED — no implementation commit"* ]]'
 check "review + checkpoint due after 1 merge? no" '[[ "$OUT" == *"CHECKPOINT: not due (1/2"* ]]'
-( cd "$R/.claude/worktrees/w2" && echo "impl S2" >> src/mul.js && D commit-green S2 >/dev/null 2>&1 )
-check "the green commit sits on the RED commit" '(cd "$R/.claude/worktrees/w2" && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S2)")'
+( cd "$R/worktrees/w2" && echo "impl S2" >> src/mul.js && D commit-green S2 >/dev/null 2>&1 )
+check "the green commit sits on the RED commit" '(cd "$R/worktrees/w2" && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S2)")'
 D dispatch S4 >/dev/null 2>&1
 echo "== S4 with a frozen-test modification via raw git (rejected, stays inflight, warm fix, re-integrate)"
 run_prog S4 w4 tests/sub2.test.js src/sub.js
-( cd "$R/.claude/worktrees/w4" && echo "weakened" >> tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "sneaky" )
+( cd "$R/worktrees/w4" && echo "weakened" >> tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "sneaky" )
 OUT=$(D integrate S4 2>&1); echo "$OUT" | head -1
 check "S4 rejected: frozen tests modified" '[[ "$OUT" == *"S4: REJECTED — frozen tests modified"* ]]'
 check "S4 still inflight (warm fix possible)" 'D status | grep -q "S4     inflight.*REJECTED:tests-modified"'
-( cd "$R/.claude/worktrees/w4" && RED=$(cat .slice/red) && git checkout -q "$RED" -- tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "restore test" )
+( cd "$R/worktrees/w4" && RED=$(cat .slice/red) && git checkout -q "$RED" -- tests/sub2.test.js && git -c commit.gpgsign=false commit -qam "restore test" )
 OUT=$(D integrate S4 S2 2>&1); echo "$OUT" | head -2
 check "S4 merged after warm fix" '[[ "$OUT" == *"S4: MERGED"* ]]'
 check "S2 merged (green)" '[[ "$OUT" == *"S2: MERGED"* ]]'
@@ -98,31 +98,31 @@ check "review batch due" '[[ "$OUT" == *"REVIEW: batch DUE"* ]]'
 check "checkpoint due" '[[ "$OUT" == *"CHECKPOINT: DUE"* ]]'
 echo "== checkpoint on a detached snapshot"
 OUT=$(D checkpoint 2>&1); echo "$OUT" | head -2
-check "checkpoint uses a detached worktree" '[[ "$OUT" == *"checkpoint-1"* ]] && [ -d "$R/.claude/worktrees/checkpoint-1" ] && [ -L "$R/.claude/worktrees/checkpoint-1/node_modules" ]'
+check "checkpoint uses a detached worktree" '[[ "$OUT" == *"checkpoint-1"* ]] && [ -d "$R/worktrees/checkpoint-1" ] && [ -L "$R/worktrees/checkpoint-1/node_modules" ]'
 D checkpoint --result pass >/dev/null 2>&1
-check "checkpoint worktree removed" '[ ! -d "$R/.claude/worktrees/checkpoint-1" ]'
+check "checkpoint worktree removed" '[ ! -d "$R/worktrees/checkpoint-1" ]'
 echo "== review batch + add-fixes"
 OUT=$(D review-batch --shards 2 2>&1)
 check "two shards" '[[ "$OUT" == *"REVIEW r1-1"* && "$OUT" == *"REVIEW r1-2"* ]]'
-cat > .claude/dev-team/reviews/r1-1.report.md <<'EOF'
+cat > dev-team/reviews/r1-1.report.md <<'EOF'
 ## Review verdict: CHANGES_REQUIRED
 ```json
 {"fixes":[{"id":"F?","title":"nan","files":["src/nan.js","tests/nan.test.js"],"criteria":["nan"]}]}
 ```
 EOF
-OUT=$(D add-fixes .claude/dev-team/reviews/r1-1.report.md 2>&1)
+OUT=$(D add-fixes dev-team/reviews/r1-1.report.md 2>&1)
 check "fix slice F1 added and ready" '[[ "$OUT" == *"added fix slices: F1"* && "$OUT" == *"READY: "*"F1"* ]]'
 echo "== retry reloads footprint from plan.md"
 D dispatch S3 >/dev/null 2>&1
 run_prog S3 w5 tests/combo.test.js src/combo.js
-( cd "$R/.claude/worktrees/w5" && echo hack >> src/a.js && git -c commit.gpgsign=false commit -qam "outside" )
+( cd "$R/worktrees/w5" && echo hack >> src/a.js && git -c commit.gpgsign=false commit -qam "outside" )
 OUT=$(D integrate S3 2>&1)
 check "S3 footprint violation rejected" '[[ "$OUT" == *"S3: REJECTED — files outside the footprint: src/a.js"* ]]'
 sed 's#"files":\["src/combo.js","tests/combo.test.js"\]#"files":["src/combo.js","src/a.js","tests/combo.test.js"]#' plan.md > plan.md.tmp && mv plan.md.tmp plan.md
-cp plan.md .claude/dev-team/plan.md
+cp plan.md dev-team/plan.md
 OUT=$(D retry S3 2>&1)
 check "retry re-queued S3" '[[ "$OUT" == *"S3: re-queued"* ]]'
-check "retry reloaded files from plan.md" 'python3 -c "import json;s=json.load(open(\"$R/.claude/dev-team/state.json\"));assert \"src/a.js\" in s[\"slices\"][\"S3\"][\"files\"]"'
+check "retry reloaded files from plan.md" 'python3 -c "import json;s=json.load(open(\"$R/dev-team/state.json\"));assert \"src/a.js\" in s[\"slices\"][\"S3\"][\"files\"]"'
 echo "== guards"
 check "bash guard denies git reset HEAD~1" '[[ "$(hook bash "{\"tool_input\":{\"command\":\"git reset HEAD~1\"}}")" == *deny* ]]'
 check "bash guard allows git reset -- file" '[[ -z "$(hook bash "{\"tool_input\":{\"command\":\"git reset -- src/x.js\"}}")" ]]'
@@ -133,7 +133,7 @@ echo "== doctor (zcode): installs the six agents user-level and merges the guard
 OUT=$(D doctor --fix 2>&1)
 check "doctor installs the six zcode agents into ~/.zcode/agents" '[ "$(ls "$HOME/.zcode/agents"/*.md | wc -l)" -eq 6 ] && [ -f "$HOME/.zcode/agents/z-programmer-strong.md" ] && [ ! -e "$HOME/.zcode/agents/z-programmer.md" ]'
 check "doctor reports hooks are not used on zcode" '[[ "$OUT" == *"hooks: not used on zcode"* ]]'
-check "doctor writes nothing under the project root" '[ ! -e "$R/.claude/agents" ]'
+check "doctor writes nothing under the project root" '[ ! -e "$R/agents" ]'
 OUT=$(D doctor 2>&1)
 check "doctor all good after fix" '[[ "$OUT" == *"DOCTOR: all ZCode agents installed"* ]]'
 
@@ -161,12 +161,12 @@ check "high-risk slice still writes tests, in one lane, even in spike mode" '[[ 
 check "no incremental review / checkpoint in the spike profile" 'D ready | grep -q "REVIEW: profile spike" && D ready | grep -q "CHECKPOINT: profile spike"' 
 
 echo "-- spike slice: claim, no tests, commit-fast, stop gate, integrate"
-git worktree add -q ".claude/worktrees/f1" -b wt-f1 HEAD
-( cd "$R2/.claude/worktrees/f1" && D claim S1 > "$R2/claim-S1.out" 2>&1 )
+git worktree add -q "worktrees/f1" -b wt-f1 HEAD
+( cd "$R2/worktrees/f1" && D claim S1 > "$R2/claim-S1.out" 2>&1 )
 check "briefing announces the spike slice" 'grep -q "SPIKE SLICE — no tests required" "$R2/claim-S1.out"'
 check "briefing defers lint/typecheck/build" 'grep -q "DEFERRED to one final full gate" "$R2/claim-S1.out"'
-check "claim wrote the notest/fast markers" '[ -f "$R2/.claude/worktrees/f1/.slice/notest" ] && [ "$(cat "$R2/.claude/worktrees/f1/.slice/fast")" = 4 ]'
-W="$R2/.claude/worktrees/f1"
+check "claim wrote the notest/fast markers" '[ -f "$R2/worktrees/f1/.slice/notest" ] && [ "$(cat "$R2/worktrees/f1/.slice/fast")" = 4 ]'
+W="$R2/worktrees/f1"
 stopmsg() { (cd "$W" && printf "{\"cwd\":\"%s\",\"last_assistant_message\":\"%s\"}" "$PWD" "$1" | python3 "$G" stop) 2>&1; }
 check "stop gate blocks a spike slice with nothing committed" '[[ "$(stopmsg "## Status: Complete -- ## Gate: ran it")" == *"nothing committed yet"* ]]' 
 ( cd "$W" && echo "impl" > src/one.js && D commit-fast "low risk" > "$R2/cf.out" 2>&1 )
@@ -180,8 +180,8 @@ cd "$R2"
 OUT=$(D next S1 2>&1)
 check "next merged the untested slice and labelled it SPIKE" '[[ "$OUT" == *"S1: MERGED"* && "$OUT" == *"SPIKE — no tests"* ]]'
 check "next reports S2 still in flight" '[[ "$OUT" == *"1 in flight"* ]]'
-( cd "$R2/.claude/worktrees" && git -C "$R2" worktree add -q "$R2/.claude/worktrees/f2" -b wt-f2 HEAD )
-( cd "$R2/.claude/worktrees/f2" && D claim S2 >/dev/null 2>&1 && mktest tests/two.test.js two && D commit-red "high risk" >/dev/null 2>&1 && echo impl > src/two.js && D commit-green "high risk" >/dev/null 2>&1 )
+( cd "$R2/worktrees" && git -C "$R2" worktree add -q "$R2/worktrees/f2" -b wt-f2 HEAD )
+( cd "$R2/worktrees/f2" && D claim S2 >/dev/null 2>&1 && mktest tests/two.test.js two && D commit-red "high risk" >/dev/null 2>&1 && echo impl > src/two.js && D commit-green "high risk" >/dev/null 2>&1 )
 OUT=$(D next S2 2>&1)
 check "next merged the high-risk slice from its one lane and ran the endgame" '[[ "$OUT" == *"S2: MERGED"* && "$OUT" == *"DAG EXHAUSTED"* ]]'
 check "endgame auto-started the final review on the spot reviewer" '[[ "$OUT" == *"=== REVIEW r1"* && "$OUT" == *"subagent_type: z-spot-reviewer"* ]]' 
@@ -201,8 +201,8 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md --fast 2 >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q ".claude/worktrees/g1" -b wt-g1 HEAD
-( cd "$R3/.claude/worktrees/g1" && D claim S1 > "$R3/claim.out" 2>&1 )
+git worktree add -q "worktrees/g1" -b wt-g1 HEAD
+( cd "$R3/worktrees/g1" && D claim S1 > "$R3/claim.out" 2>&1 )
 check "level 2 still requires MODE: SLICE (tests first)" 'grep -q "MODE: SLICE" "$R3/claim.out"'
 check "turbo skips the RED verification run" 'grep -q "No verification run in this profile" "$R3/claim.out" && ! grep -q "confirm right-reason failures" "$R3/claim.out"' 
 check "level 2 defers lint to the final gate" 'grep -q "DEFERRED to one final full gate" "$R3/claim.out"'
@@ -235,14 +235,14 @@ mkdir -p src tests && echo b > src/a.js && git add -A && git commit -qm i
   printf ']}\n```\n'; } > plan.md
 D init plan.md >/dev/null 2>&1
 D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/h1 -b h1 HEAD
-( cd "$R8/.claude/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mkdir -p src && mktest tests/f1.test.js f1 && D commit-red s1 >/dev/null 2>&1 && echo i > src/f1.js && D commit-green s1 >/dev/null 2>&1 )
+git worktree add -q worktrees/h1 -b h1 HEAD
+( cd "$R8/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mkdir -p src && mktest tests/f1.test.js f1 && D commit-red s1 >/dev/null 2>&1 && echo i > src/f1.js && D commit-green s1 >/dev/null 2>&1 )
 OUT=$(D next S1 --shards 8 2>&1)
 NAG=$(( $(printf '%s' "$OUT" | grep -c "=== DISPATCH") + $(printf '%s' "$OUT" | grep -c "=== REVIEW") ))
 check "next stays inside the concurrency limit (dispatch+review <= 15)" '[ "$NAG" -le 15 ] && [ "$NAG" -gt 1 ]'
 slotcap() { D ready | sed -n 's/.*free of \([0-9]*\) .*slots.*/\1/p' | head -1; }
 CAP_OPEN=$(slotcap)
-for f in "$R8"/.claude/dev-team/reviews/r1*.md; do case "$f" in *.report.md) ;; *) printf "x" > "${f%.md}.report.md";; esac; done
+for f in "$R8"/dev-team/reviews/r1*.md; do case "$f" in *.report.md) ;; *) printf "x" > "${f%.md}.report.md";; esac; done
 CAP_CLOSED=$(slotcap)
 check "an open review batch cannot starve the programmers forever" '[ -n "$CAP_OPEN" ] && [ -n "$CAP_CLOSED" ] && [ "$CAP_CLOSED" -gt "$CAP_OPEN" ]'
 
@@ -252,8 +252,8 @@ git init -q -b main; git config user.email t@t; git config user.name t
 mkdir -p src tests && echo b > src/a.js && git add -A && git commit -qm i
 printf '```json\n{"request":"r","commands":{"test":"true"},"slices":[{"id":"S1","title":"a","deps":[],"files":["src/b.js","tests/b.test.js"],"risk":"low","criteria":["c"]}]}\n```\n' > plan.md
 D init plan.md --spike >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/k1 -b k1 HEAD
-W="$R7/.claude/worktrees/k1"
+git worktree add -q worktrees/k1 -b k1 HEAD
+W="$R7/worktrees/k1"
 ( cd "$W" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js real && D commit-red a >/dev/null 2>&1 )
 check "commit-fast restores a frozen test instead of committing it" '( cd "$W" && echo "// gutted" > tests/b.test.js && echo impl > src/b.js && D commit-fast a 2>&1 | grep -q "frozen and have been restored" )'
 check "the gutted test was actually restored on disk" 'grep -q "assert.equal" "$W/tests/b.test.js"'
@@ -269,7 +269,7 @@ cat > "$R7/rep.md" <<'EOF'
 ```
 EOF
 D add-fixes "$R7/rep.md" >/dev/null 2>&1
-check "add-fixes coerced the bogus risk to low" 'python3 -c "import json;s=json.load(open(\"$R7/.claude/dev-team/state.json\"));assert s[\"slices\"][\"F1\"][\"risk\"]==\"low\";assert s[\"slices\"][\"F1\"][\"from_review\"] is True"'
+check "add-fixes coerced the bogus risk to low" 'python3 -c "import json;s=json.load(open(\"$R7/dev-team/state.json\"));assert s[\"slices\"][\"F1\"][\"risk\"]==\"low\";assert s[\"slices\"][\"F1\"][\"from_review\"] is True"'
 check "a review fix slice is dispatched with tests (MODE: SLICE), not as a spike" '[[ "$(D dispatch F1 2>&1)" == *"DISPATCH F1 [CODE/SLICE]"* ]]'
 
 echo "-- the endgame waits for unresolved slices"
@@ -278,8 +278,8 @@ git init -q -b main; git config user.email t@t; git config user.name t
 mkdir -p src tests && echo b > src/a.js && git add -A && git commit -qm i
 printf '```json\n{"request":"r","commands":{"test":"true"},"review_batch":8,"checkpoint_every":8,"slices":[{"id":"S1","title":"a","deps":[],"files":["src/b.js","tests/b.test.js"],"risk":"low","criteria":["c"]},{"id":"S2","title":"b","deps":[],"files":["src/c.js","tests/c.test.js"],"risk":"low","criteria":["c"]}]}\n```\n' > plan.md
 D init plan.md >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/m1 -b m1 HEAD
-( cd "$R6/.claude/worktrees/m1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b && D commit-red a >/dev/null 2>&1 && echo i > src/b.js && D commit-green a >/dev/null 2>&1 )
+git worktree add -q worktrees/m1 -b m1 HEAD
+( cd "$R6/worktrees/m1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b && D commit-red a >/dev/null 2>&1 && echo i > src/b.js && D commit-green a >/dev/null 2>&1 )
 D integrate S1 >/dev/null 2>&1
 D fail S2 --why simulated >/dev/null 2>&1
 OUT=$(D next 2>&1)
@@ -289,9 +289,9 @@ D retry S2 >/dev/null 2>&1
 check "after retry the run is no longer exhausted" '[[ "$(D next 2>&1)" != *"DAG EXHAUSTED"* ]]' 
 
 echo "-- normal-mode briefing wording is unchanged"
-check "balanced SLICE briefing prints an explicit per-slice gate line" 'grep -q "your gate:" "$R/.claude/dev-team/briefs/S1.md"' 
-check "balanced GREEN briefing prints an explicit per-slice gate line" 'grep -q "your gate:" "$R/.claude/dev-team/briefs/S2.md"' 
-check "no briefing in a normal run mentions deferring the gate" '! grep -rq "DEFERRED to one final full gate" "$R/.claude/dev-team/briefs/"'
+check "balanced SLICE briefing prints an explicit per-slice gate line" 'grep -q "your gate:" "$R/dev-team/briefs/S1.md"'
+check "balanced GREEN briefing prints an explicit per-slice gate line" 'grep -q "your gate:" "$R/dev-team/briefs/S2.md"'
+check "no briefing in a normal run mentions deferring the gate" '! grep -rq "DEFERRED to one final full gate" "$R/dev-team/briefs/"'
 check "fast-mode briefing says the gates are deferred" 'grep -q "DEFERRED to one final full gate" "$R3/claim.out"'
 
 
@@ -317,13 +317,13 @@ OUT=$(D init plan.md 2>&1)
 check "default profile is balanced" '[[ "$OUT" == *"PROFILE balanced"* ]]'
 check "balanced keeps incremental reviews and checkpoints" '[[ "$(D ready)" == *"REVIEW: 0/8"* && "$(D ready)" == *"CHECKPOINT: not due"* ]]'
 D dispatch S1 >/dev/null 2>&1
-check "balanced gate is FILE-SCOPED lint, not the repo-wide one" 'grep -q "your gate: .*echo lint {files}" .claude/dev-team/briefs/S1.md'
-check "balanced defers what has no file-scoped form" 'grep -q "typecheck/build deferred" .claude/dev-team/briefs/S1.md'
-check "balanced briefing never asks for the repo-wide lint" '! grep -q "your gate: .*\`echo lint\`" .claude/dev-team/briefs/S1.md'
+check "balanced gate is FILE-SCOPED lint, not the repo-wide one" 'grep -q "your gate: .*echo lint {files}" dev-team/briefs/S1.md'
+check "balanced defers what has no file-scoped form" 'grep -q "typecheck/build deferred" dev-team/briefs/S1.md'
+check "balanced briefing never asks for the repo-wide lint" '! grep -q "your gate: .*\`echo lint\`" dev-team/briefs/S1.md'
 D reset --yes >/dev/null 2>&1
 OUT=$(D init plan.md --profile strict 2>&1); D dispatch S1 >/dev/null 2>&1
-check "strict runs the whole gate in every slice" 'grep -q "your gate: .*echo lint.*echo tsc.*echo build" .claude/dev-team/briefs/S1.md'
-check "strict keeps the RED verification run everywhere" 'grep -q "confirm right-reason failures" .claude/dev-team/briefs/S1.md'
+check "strict runs the whole gate in every slice" 'grep -q "your gate: .*echo lint.*echo tsc.*echo build" dev-team/briefs/S1.md'
+check "strict keeps the RED verification run everywhere" 'grep -q "confirm right-reason failures" dev-team/briefs/S1.md'
 D reset --yes >/dev/null 2>&1
 OUT=$(D init plan.md --profile turbo 2>&1)
 check "turbo defers every gate and holds reviews to the end" '[[ "$OUT" == *"PROFILE turbo"* && "$(D ready)" == *"REVIEW: profile turbo"* ]]'
@@ -331,8 +331,8 @@ check "legacy --fast 4 still means the spike profile" 'D reset --yes >/dev/null;
 
 echo "== v3 the vacuous-test guard replaces the skipped RED run"
 D reset --yes >/dev/null 2>&1; D init plan.md >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/v1 -b wt-v1 HEAD
-VW="$RP/.claude/worktrees/v1"
+git worktree add -q worktrees/v1 -b wt-v1 HEAD
+VW="$RP/worktrees/v1"
 ( cd "$VW" && D claim S1 >/dev/null 2>&1 )
 check "commit-red refuses a test with no assertion" '( cd "$VW" && mkdir -p tests && printf "test(\"x\", () => {});\n" > tests/b.test.js && D commit-red a 2>&1 | grep -q "contains no assertion" )'
 check "a refused RED commits nothing" '( cd "$VW" && [ -z "$(git log --format=%s -1 | grep "^test(S1)")" ] )'
@@ -368,11 +368,11 @@ check "a trivial slice is routed to the lite lane" 'grep -q "subagent_type=z-pro
 
 check "a research slice goes to the z-investigator with no claim command" '[[ "$OUT" == *"[RESEARCH]"* && "$OUT" == *"subagent_type: z-investigator"* ]]'
 check "every other kind still goes to a z-programmer lane in MODE WORK" '[[ "$OUT" == *"[REFACTOR/WORK]"* && "$OUT" == *"[DOCS/WORK]"* ]]'
-check "a chore briefing pins the slice's own verify command" 'grep -q "verify (THIS slice.s evidence command): .*echo verified" .claude/dev-team/briefs/C1.md'
-check "a refactor briefing demands a before AND after run" 'grep -qi "before your first edit" .claude/dev-team/briefs/R1.md'
+check "a chore briefing pins the slice's own verify command" 'grep -q "verify (THIS slice.s evidence command): .*echo verified" dev-team/briefs/C1.md'
+check "a refactor briefing demands a before AND after run" 'grep -qi "before your first edit" dev-team/briefs/R1.md'
 
 echo "-- refactor: the tests are the contract"
-git worktree add -q .claude/worktrees/k1 -b wt-k1 HEAD; KW="$RK/.claude/worktrees/k1"
+git worktree add -q worktrees/k1 -b wt-k1 HEAD; KW="$RK/worktrees/k1"
 ( cd "$KW" && D claim R1 >/dev/null 2>&1 )
 check "the edit guard blocks a test edit in a refactor slice" '[[ "$( printf "{\"cwd\":\"%s\",\"tool_input\":{\"file_path\":\"%s/tests/old.test.js\"}}" "$KW" "$KW" | python3 "$G" edit )" == *"REFACTOR slice"* ]]'
 check "commit-work restores a test a refactor slice touched" '( cd "$KW" && echo "changed" >> src/old.js && printf "// gutted\n" > tests/old.test.js && D commit-work r 2>&1 | grep -q "may not change any test file" )'
@@ -381,31 +381,31 @@ check "commit-work commits a clean refactor" '( cd "$KW" && D commit-work r 2>&1
 check "the stop gate wants both runs from a refactor" '[[ "$( (cd "$KW" && printf "{\"cwd\":\"%s\",\"last_assistant_message\":\"## Status: Complete -- ## Gate: node --test tests/old.test.js -> ok\"}" "$PWD" | python3 "$G" stop) 2>&1 )" == *"BOTH runs"* ]]' 
 OUT=$(D integrate R1 2>&1)
 check "integrate merges a refactor as an evidence-gated slice" '[[ "$OUT" == *"R1: MERGED"* && "$OUT" == *"REFACTOR slice"* ]]'
-git worktree add -q .claude/worktrees/k3 -b wt-k3 HEAD
-( cd "$RK/.claude/worktrees/k3" && D claim R2 >/dev/null 2>&1 \
+git worktree add -q worktrees/k3 -b wt-k3 HEAD
+( cd "$RK/worktrees/k3" && D claim R2 >/dev/null 2>&1 \
   && echo "extracted" >> src/other.js && printf "// gutted\n" > tests/other.test.js \
   && git -c commit.gpgsign=false commit -qam "sneaky refactor" )
 OUT=$(D integrate R2 2>&1)
 check "integrate rejects a refactor that changed a test behind commit-work back" '[[ "$OUT" == *"R2: REJECTED"* && "$OUT" == *"may not change any test file"* ]]'
 check "the rejected refactor stays in flight for a warm fix" 'D status | grep -q "R2     inflight.*REJECTED:refactor-touched-tests"'
-D dispatch T1 >/dev/null 2>&1; git worktree add -q .claude/worktrees/k2 -b wt-k2 HEAD
-( cd "$RK/.claude/worktrees/k2" && D claim T1 >/dev/null 2>&1 )
+D dispatch T1 >/dev/null 2>&1; git worktree add -q worktrees/k2 -b wt-k2 HEAD
+( cd "$RK/worktrees/k2" && D claim T1 >/dev/null 2>&1 )
 
 echo "-- test-kind and research-kind integration"
-( cd "$RK/.claude/worktrees/k2" && printf "test(\"n\", () => { assert.equal(2 - 1, 1); });\n" > tests/new.test.js && D commit-work t >/dev/null 2>&1 )
+( cd "$RK/worktrees/k2" && printf "test(\"n\", () => { assert.equal(2 - 1, 1); });\n" > tests/new.test.js && D commit-work t >/dev/null 2>&1 )
 OUT=$(D integrate T1 2>&1)
 check "a kind:test slice that added no test file is rejected at merge" '
   D add-fix --id T9 --title "empty backfill" --kind test --files src/nothing.js --criteria "covered" >/dev/null 2>&1
   D dispatch T9 >/dev/null 2>&1
-  git worktree add -q .claude/worktrees/k9 -b wt-k9 HEAD >/dev/null 2>&1
-  ( cd "$RK/.claude/worktrees/k9" && D claim T9 >/dev/null 2>&1 && echo x > src/nothing.js \
+  git worktree add -q worktrees/k9 -b wt-k9 HEAD >/dev/null 2>&1
+  ( cd "$RK/worktrees/k9" && D claim T9 >/dev/null 2>&1 && echo x > src/nothing.js \
     && git add -A src/nothing.js && git -c commit.gpgsign=false commit -qm "test(T9): no tests at all" )
   [[ "$(D integrate T9 2>&1)" == *"must add or extend test files"* ]]'
 check "a kind:test slice merges when it really added tests" '[[ "$OUT" == *"T1: MERGED"* && "$OUT" == *"TEST slice"* ]]'
 OUT=$(D integrate X1 2>&1)
 check "a research slice without its report is not integrated" '[[ "$OUT" == *"NOT INTEGRATED — no report"* ]]'
-mkdir -p .claude/dev-team/research
-cat > .claude/dev-team/research/X1.md <<'EOF'
+mkdir -p dev-team/research
+cat > dev-team/research/X1.md <<'EOF'
 ## Verdict: LIKELY CAUSE
 ## Findings
 - option B
@@ -427,13 +427,13 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/h1 -b wt-h1 HEAD
-( cd "$RH/.claude/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b \
+git worktree add -q worktrees/h1 -b wt-h1 HEAD
+( cd "$RH/worktrees/h1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b \
   && D commit-red a >/dev/null 2>&1 && echo i > src/b.js && D commit-green a >/dev/null 2>&1 )
 OUT=$(D next S1 2>&1)
 check "next merged, opened the review batch and the checkpoint in ONE call" '[[ "$OUT" == *"S1: MERGED"* && "$OUT" == *"=== REVIEW r1"* && "$OUT" == *"run in the BACKGROUND"* ]]'
 check "the checkpoint command records its own exit code in the log" '[[ "$OUT" == *"EXIT=\$?\" >>"* ]]'
-cat > .claude/dev-team/reviews/r1.report.md <<'EOF'
+cat > dev-team/reviews/r1.report.md <<'EOF'
 ## Review verdict: CHANGES_REQUIRED
 ## Findings
 ### [MAJOR] boom
@@ -441,18 +441,18 @@ cat > .claude/dev-team/reviews/r1.report.md <<'EOF'
 {"fixes":[{"id":"F?","title":"handle null","files":["src/n.js","tests/n.test.js"],"criteria":["null is handled"]}]}
 ```
 EOF
-printf 'ok\nEXIT=0\n' > .claude/dev-team/logs/checkpoint-1.log
+printf 'ok\nEXIT=0\n' > dev-team/logs/checkpoint-1.log
 OUT=$(D next 2>&1)
 check "next reads the reviewer verdict out of the report file" '[[ "$OUT" == *"REVIEW r1: CHANGES_REQUIRED"* ]]'
 check "next queues the reviewer's fix slices with no add-fixes call" '[[ "$OUT" == *"queued F1"* ]] && D status | grep -q "F1     "'
 check "next records the checkpoint from its log with no --result call" '[[ "$OUT" == *"CHECKPOINT 1"* && "$OUT" == *"PASS (exit 0)"* ]]'
 check "harvesting is idempotent: a second next re-queues nothing" '[[ "$(D next 2>&1)" != *"queued F1"* ]]'
 D dispatch F1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/h2 -b wt-h2 HEAD
-( cd "$RH/.claude/worktrees/h2" && D claim F1 >/dev/null 2>&1 && mktest tests/n.test.js n \
+git worktree add -q worktrees/h2 -b wt-h2 HEAD
+( cd "$RH/worktrees/h2" && D claim F1 >/dev/null 2>&1 && mktest tests/n.test.js n \
   && D commit-red f >/dev/null 2>&1 && echo i > src/n.js && D commit-green f >/dev/null 2>&1 )
 D next F1 >/dev/null 2>&1
-printf 'boom\nFAILED test x\nEXIT=1\n' > .claude/dev-team/logs/checkpoint-2.log
+printf 'boom\nFAILED test x\nEXIT=1\n' > dev-team/logs/checkpoint-2.log
 OUT=$(D next 2>&1)
 check "a failing checkpoint is harvested with its failing tail" '[[ "$OUT" == *"FAIL (exit 1)"* && "$OUT" == *"FAILED test x"* ]]'
 check "a failing checkpoint tells the Conductor to queue a regression fix" '[[ "$OUT" == *"add-fix --title"* ]]'
@@ -486,8 +486,8 @@ os.environ["DEVTEAM_PEAK"] = "off"; assert d.zai_peak() is False
 PY'
 OUT=$(D brief-debug "tokens leak after refresh" -n 4 2>&1)
 check "brief-debug fans out investigators on distinct angles" '[[ "$(echo "$OUT" | grep -c "subagent_type: z-investigator")" == 4 ]]'
-check "each z-investigator brief names the angles the others own" 'grep -q "Other angles being investigated in parallel" .claude/dev-team/research/debug1.md'
-check "z-investigator briefs demand evidence, not theories" 'grep -q "Every claim needs evidence" .claude/dev-team/research/debug2.md'
+check "each z-investigator brief names the angles the others own" 'grep -q "Other angles being investigated in parallel" dev-team/research/debug1.md'
+check "z-investigator briefs demand evidence, not theories" 'grep -q "Every claim needs evidence" dev-team/research/debug2.md'
 
 echo "== v3 scheduling and permissions"
 RS="$(newrepo rs)"; cd "$RS"
@@ -505,7 +505,7 @@ OUT=$(D init plan.md 2>&1)
 check "priority is the heaviest remaining path, not the most hops" '[[ "$OUT" == *"READY: B1 A1"* ]]'
 check "the deeper chain of trivial work does not jump the queue" '[[ "$OUT" != *"READY: A1"* ]]' 
 D dispatch A1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/p1 -b wt-p1 HEAD; PW="$RS/.claude/worktrees/p1"
+git worktree add -q worktrees/p1 -b wt-p1 HEAD; PW="$RS/worktrees/p1"
 ( cd "$PW" && D claim A1 >/dev/null 2>&1 )
 check "claim records the commands the permission guard may auto-allow" 'grep -q "^echo t" "$PW/.slice/allow"'
 permq() { printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s"}}' "$PW" "$1" | python3 "$G" bash; }
@@ -527,7 +527,7 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/f1 -b wf1 HEAD; FW="$RF/.claude/worktrees/f1"
+git worktree add -q worktrees/f1 -b wf1 HEAD; FW="$RF/worktrees/f1"
 ( cd "$FW" && D claim S1 >/dev/null 2>&1 \
   && echo impl > src/b.js && git add -A src/b.js && git -c commit.gpgsign=false commit -qm "test(S1): RED — forged" \
   && echo more >> src/b.js && git add -A src/b.js && git -c commit.gpgsign=false commit -qm "feat(S1): green" \
@@ -548,13 +548,13 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch R1 C1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/n1 -b wn1 HEAD
-check "a rename inside the footprint commits (was: refused as outside the footprint)" '( cd "$RN/.claude/worktrees/n1" && D claim R1 >/dev/null 2>&1 && git mv src/old.ts src/new.ts && D commit-work rename 2>&1 | grep -q COMMITTED )'
-git worktree add -q .claude/worktrees/n2 -b wn2 HEAD
-( cd "$RN/.claude/worktrees/n2" && D claim C1 >/dev/null 2>&1 && rm src/gone.ts && echo more >> src/keep.ts && D commit-work drop >/dev/null 2>&1 )
-check "a delete inside the footprint is really in the commit (was: silently dropped)" '( cd "$RN/.claude/worktrees/n2" && git show --name-status --format= HEAD | grep -q "^D.*src/gone.ts" )'
-N2ST="$(cd "$RN/.claude/worktrees/n2" && git status --porcelain)"
-N2STOP="$(printf '{"cwd":"%s","last_assistant_message":"## Status: Complete -- ## Gate: echo ok -> ok, and again -> ok"}' "$RN/.claude/worktrees/n2" | python3 "$G" stop 2>&1)"
+git worktree add -q worktrees/n1 -b wn1 HEAD
+check "a rename inside the footprint commits (was: refused as outside the footprint)" '( cd "$RN/worktrees/n1" && D claim R1 >/dev/null 2>&1 && git mv src/old.ts src/new.ts && D commit-work rename 2>&1 | grep -q COMMITTED )'
+git worktree add -q worktrees/n2 -b wn2 HEAD
+( cd "$RN/worktrees/n2" && D claim C1 >/dev/null 2>&1 && rm src/gone.ts && echo more >> src/keep.ts && D commit-work drop >/dev/null 2>&1 )
+check "a delete inside the footprint is really in the commit (was: silently dropped)" '( cd "$RN/worktrees/n2" && git show --name-status --format= HEAD | grep -q "^D.*src/gone.ts" )'
+N2ST="$(cd "$RN/worktrees/n2" && git status --porcelain)"
+N2STOP="$(printf '{"cwd":"%s","last_assistant_message":"## Status: Complete -- ## Gate: echo ok -> ok, and again -> ok"}' "$RN/worktrees/n2" | python3 "$G" stop 2>&1)"
 check "and the worktree is clean afterwards, so the Stop gate passes" '[ -z "$N2ST" ] && [ -z "$N2STOP" ]'
 
 echo "== v3.1 the permission hook approves one simple pre-approved command, nothing else"
@@ -583,14 +583,14 @@ check "git stash (push) is still denied" '[[ "$(bq "git stash")" == *"Conductor"
 
 echo "== v3.1 read-only roles cannot rewrite the run"
 eq() { printf '{"cwd":"%s","tool_input":{"file_path":"%s"}}' "$RF" "$1" | python3 "$G" edit-ro; }
-check "a reviewer cannot write state.json" '[[ "$(eq "$RF/.claude/dev-team/state.json")" == *"read-only"* ]]'
-check "a reviewer cannot rewrite plan.md" '[[ "$(eq "$RF/.claude/dev-team/plan.md")" == *"read-only"* ]]'
-check "a reviewer cannot rewrite another slice briefing" '[[ "$(eq "$RF/.claude/dev-team/briefs/S1.md")" == *"read-only"* ]]'
-check "a reviewer CAN write its own report (pre-approved, no prompt)" '[[ "$(eq "$RF/.claude/dev-team/reviews/r1.report.md")" == *"\"allow\""* ]]'
-check "an z-investigator CAN write its research report" '[[ "$(eq "$RF/.claude/dev-team/research/X1.md")" == *"\"allow\""* ]]'
+check "a reviewer cannot write state.json" '[[ "$(eq "$RF/dev-team/state.json")" == *"read-only"* ]]'
+check "a reviewer cannot rewrite plan.md" '[[ "$(eq "$RF/dev-team/plan.md")" == *"read-only"* ]]'
+check "a reviewer cannot rewrite another slice briefing" '[[ "$(eq "$RF/dev-team/briefs/S1.md")" == *"read-only"* ]]'
+check "a reviewer CAN write its own report (pre-approved, no prompt)" '[[ "$(eq "$RF/dev-team/reviews/r1.report.md")" == *"\"allow\""* ]]'
+check "an z-investigator CAN write its research report" '[[ "$(eq "$RF/dev-team/research/X1.md")" == *"\"allow\""* ]]'
 eqa() { printf '{"cwd":"%s","agent_type":"%s","tool_input":{"file_path":"%s"}}' "$RF" "$1" "$2" | python3 "$G" edit-ro; }
-check "the z-team-leader CAN write plan.md (PLANNING mode was broken in v3.1)" '[[ "$(eqa z-team-leader "$RF/.claude/dev-team/plan.md")" == *"\"allow\""* ]]'
-check "a z-code-reviewer identified by agent_type still cannot" '[[ "$(eqa z-code-reviewer "$RF/.claude/dev-team/plan.md")" == *"read-only"* ]]'
+check "the z-team-leader CAN write plan.md (PLANNING mode was broken in v3.1)" '[[ "$(eqa z-team-leader "$RF/dev-team/plan.md")" == *"\"allow\""* ]]'
+check "a z-code-reviewer identified by agent_type still cannot" '[[ "$(eqa z-code-reviewer "$RF/dev-team/plan.md")" == *"read-only"* ]]'
 
 echo "== v3.1 the vacuous-test check matches assertion CALLS, not English words"
 vac() { python3 -c "
@@ -625,18 +625,18 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch S1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/v1 -b wv1 HEAD
-( cd "$RV/.claude/worktrees/v1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b \
+git worktree add -q worktrees/v1 -b wv1 HEAD
+( cd "$RV/worktrees/v1" && D claim S1 >/dev/null 2>&1 && mktest tests/b.test.js b \
   && D commit-red a >/dev/null 2>&1 && echo i > src/b.js && D commit-green a >/dev/null 2>&1 )
 D next S1 >/dev/null 2>&1
-printf '## Review verdict: CHANGES REQUIRED\n## Findings\n### [MAJOR] x\n' > .claude/dev-team/reviews/r1.report.md
+printf '## Review verdict: CHANGES REQUIRED\n## Findings\n### [MAJOR] x\n' > dev-team/reviews/r1.report.md
 OUT=$(D next 2>&1)
 check "CHANGES REQUIRED with a space is not read as APPROVED" '[[ "$OUT" == *"REVIEW r1: CHANGES_REQUIRED"* ]]'
 check "finish refuses to close over a review that is not APPROVED" '[[ "$(D finish 2>&1)" == *"reviews not closed"* ]]'
-printf '## Review verdict: APPROVED\n## Findings\nNo issues found.\n' > .claude/dev-team/reviews/r1.report.md
+printf '## Review verdict: APPROVED\n## Findings\nNo issues found.\n' > dev-team/reviews/r1.report.md
 OUT=$(D next 2>&1)
 check "an APPROVED report with no Evidence section is NOT an approval (fails closed)" '[[ "$OUT" == *"REVIEW r1: UNKNOWN"* && "$OUT" == *"without a "*"Evidence"*"section"* ]]'
-printf '## Review verdict: APPROVED\n## Evidence\n- git diff main..HEAD -> read all 2 files\n## Findings\nNo issues found.\n' > .claude/dev-team/reviews/r1.report.md
+printf '## Review verdict: APPROVED\n## Evidence\n- git diff main..HEAD -> read all 2 files\n## Findings\nNo issues found.\n' > dev-team/reviews/r1.report.md
 OUT=$(D next 2>&1)
 check "a report rewritten in place IS re-harvested (the re-review loop can close)" '[[ "$OUT" == *"REVIEW r1: APPROVED"* && "$OUT" == *"re-review, round 3"* ]]'
 check "finish refuses to close without a recorded passing checkpoint" '[[ "$(D finish 2>&1)" == *"finish gate"* ]]'
@@ -674,19 +674,19 @@ PY
 D init plan.md >/dev/null 2>&1
 for i in 1 2 3 4; do
   D dispatch "S$i" >/dev/null 2>&1
-  git worktree add -q ".claude/worktrees/e$i" -b "we$i" HEAD
-  ( cd "$RE/.claude/worktrees/e$i" && D claim "S$i" >/dev/null 2>&1 && mktest "tests/f$i.test.js" "f$i" \
+  git worktree add -q "worktrees/e$i" -b "we$i" HEAD
+  ( cd "$RE/worktrees/e$i" && D claim "S$i" >/dev/null 2>&1 && mktest "tests/f$i.test.js" "f$i" \
     && D commit-red "s$i" >/dev/null 2>&1 && echo i > "src/f$i.js" && D commit-green "s$i" >/dev/null 2>&1 )
   D next "S$i" --shards 4 >/dev/null 2>&1
 done
 D dispatch S5 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/e5 -b we5 HEAD
-( cd "$RE/.claude/worktrees/e5" && D claim S5 >/dev/null 2>&1 && echo i > src/f5.js && D commit-work s5 >/dev/null 2>&1 )
+git worktree add -q worktrees/e5 -b we5 HEAD
+( cd "$RE/worktrees/e5" && D claim S5 >/dev/null 2>&1 && echo i > src/f5.js && D commit-work s5 >/dev/null 2>&1 )
 # the DAG empties here, so this `next` opens the FINAL review: 9 files asked to split over 4 shards
 OUT=$(D next S5 --shards 4 2>&1)
 check "the final review really was sharded 4 ways" '[[ "$(echo "$OUT" | grep -c "=== REVIEW r1-")" -ge 3 ]]'
 check "9 files over 4 shards never produces a 0-file reviewer" '[[ "$OUT" != *", 0 files ==="* ]]'
-check "the review records the number of shards actually launched" '[[ "$(python3 -c "import json;print(json.load(open(\".claude/dev-team/state.json\"))[\"reviews\"][\"r1\"][\"shards\"])")" -ge 1 ]]'
+check "the review records the number of shards actually launched" '[[ "$(python3 -c "import json;print(json.load(open(\"dev-team/state.json\"))[\"reviews\"][\"r1\"][\"shards\"])")" -ge 1 ]]'
 
 echo "== v3.1 a research-only run reaches its endgame"
 RR="$(newrepo rr)"; cd "$RR"
@@ -697,8 +697,8 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch V1 >/dev/null 2>&1
-mkdir -p .claude/dev-team/research
-printf '## Verdict: INCONCLUSIVE\n## Findings\n- nothing\n' > .claude/dev-team/research/V1.md
+mkdir -p dev-team/research
+printf '## Verdict: INCONCLUSIVE\n## Findings\n- nothing\n' > dev-team/research/V1.md
 OUT=$(D next V1 2>&1)
 check "a research-only run does not crash the review batch (research is not a merge)" '[[ "$OUT" == *"RESEARCH RECORDED"* && "$OUT" != *"ambiguous argument"* && "$OUT" != *"Traceback"* ]]'
 check "and it reaches DAG EXHAUSTED" '[[ "$OUT" == *"DAG EXHAUSTED"* ]]'
@@ -722,8 +722,8 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch M1 M2 M3 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/m1 -b wm1 HEAD; MW1="$RM/.claude/worktrees/m1"
-git worktree add -q .claude/worktrees/m2 -b wm2 HEAD; MW2="$RM/.claude/worktrees/m2"
+git worktree add -q worktrees/m1 -b wm1 HEAD; MW1="$RM/worktrees/m1"
+git worktree add -q worktrees/m2 -b wm2 HEAD; MW2="$RM/worktrees/m2"
 ( cd "$MW1" && D claim M1 >/dev/null 2>&1 && mktest tests/m1.test.js M1 && D commit-red m1 >/dev/null 2>&1 && echo impl > src/m1.js && D commit-green m1 >/dev/null 2>&1 )
 check "claim records the integration root for the Stop gate" '[ "$(cat "$MW1/.slice/root")" = "$RM" ]'
 stopq() { printf '{"cwd":"%s","last_assistant_message":%s}' "$1" "$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$2")" | python3 "$G" stop 2>&1; }
@@ -731,25 +731,25 @@ check "a finished z-programmer passes the Stop gate" '[ -z "$(stopq "$MW1" "## S
 ## Criteria: c -> m1 test -- met
 ## Gate: echo ok -> ok (1 test passed)
 ## Notes: none")" ]'
-check "and the gate wrote a .done marker into the integration checkout" '[ -f "$RM/.claude/dev-team/slices/M1.done" ]'
+check "and the gate wrote a .done marker into the integration checkout" '[ -f "$RM/dev-team/slices/M1.done" ]'
 ( cd "$MW2" && D claim M2 >/dev/null 2>&1 && mktest tests/m2.test.js M2 && D commit-red m2 >/dev/null 2>&1 )
 check "a Blocked report passes the gate and writes a .blocked marker carrying the question" 'stopq "$MW2" "## Status: Blocked
-## Notes: need src/shared.js which is outside my footprint" >/dev/null; grep -q "outside my footprint" "$RM/.claude/dev-team/slices/M2.blocked"'
-printf '## Verdict: INCONCLUSIVE\n## Findings\n- nothing\n' > .claude/dev-team/research/M3.md
+## Notes: need src/shared.js which is outside my footprint" >/dev/null; grep -q "outside my footprint" "$RM/dev-team/slices/M2.blocked"'
+printf '## Verdict: INCONCLUSIVE\n## Findings\n- nothing\n' > dev-team/research/M3.md
 OUT=$(D next 2>&1)
 check "next with NO ids integrated the lane whose marker landed" '[[ "$OUT" == *"M1: MERGED"* ]]'
 check "next recorded the research slice from its report alone" '[[ "$OUT" == *"M3: RESEARCH RECORDED"* ]]'
 check "next surfaced the blocked lane with its exact question" '[[ "$OUT" == *"BLOCKED M2: need src/shared.js"* ]]'
 check "next dispatched the dependent slice in the same call" '[[ "$OUT" == *"DISPATCH M4"* ]]'
-check "consumed markers are removed (no double integration, no stale block)" '[ ! -f "$RM/.claude/dev-team/slices/M1.done" ] && [ ! -f "$RM/.claude/dev-team/slices/M2.blocked" ]'
+check "consumed markers are removed (no double integration, no stale block)" '[ ! -f "$RM/dev-team/slices/M1.done" ] && [ ! -f "$RM/dev-team/slices/M2.blocked" ]'
 check "a second next does not re-integrate or re-print anything" 'OUT2=$(D next 2>&1); [[ "$OUT2" != *"M1:"* && "$OUT2" != *"BLOCKED M2"* ]]'
-check "a forged .done for an unfinished lane is harmless: integrate re-checks and rejects" 'echo "{}" > .claude/dev-team/slices/M2.done; OUT=$(D next 2>&1); [[ "$OUT" == *"M2: REJECTED"* ]] && [ ! -f .claude/dev-team/slices/M2.done ]'
+check "a forged .done for an unfinished lane is harmless: integrate re-checks and rejects" 'echo "{}" > dev-team/slices/M2.done; OUT=$(D next 2>&1); [[ "$OUT" == *"M2: REJECTED"* ]] && [ ! -f dev-team/slices/M2.done ]'
 check "M2 stays inflight for a warm fix after the rejection" 'D status | grep -q "M2     inflight"'
 # SLOW contract: the same BLOCKED lane is answered by the Conductor itself, nobody is asked
-check "under a slow stamp a BLOCKED lane is answered by the conductor: nobody is asked" 'mkdir -p .claude/dev-team && echo "slow $(date +%s) selftest" > .claude/dev-team/mode
+check "under a slow stamp a BLOCKED lane is answered by the conductor: nobody is asked" 'mkdir -p dev-team && echo "slow $(date +%s) selftest" > dev-team/mode
 stopq "$MW2" "## Status: Blocked
 ## Notes: need src/shared.js which is outside my footprint" >/dev/null
-OUT=$(D next 2>&1); rm -f .claude/dev-team/mode
+OUT=$(D next 2>&1); rm -f dev-team/mode
 [[ "$OUT" == *"BLOCKED M2: need src/shared.js"* && "$OUT" == *"nobody is asked"* && "$OUT" != *"ask now"* ]]'
 
 echo "== v3.2 model routing + the dispatch block is one line per agent"
@@ -794,7 +794,7 @@ check "chaining is never pre-approved (except the in-tree cd &&)" 'issilent "ech
 check "xargs / env / tee / docker are never pre-approved" 'issilent "find . | xargs rm" && issilent "env python3 x.py" && issilent "ls | tee out" && issilent "docker run -it x"'
 check "the engine is pre-approved ONLY through the slice helpers" 'isallow "python3 \"$S/devteam.py\" commit-green t" && isdeny "python3 \"$S/devteam.py\" finish --force" && isdeny "python3 \"$S/devteam.py\" integrate M1" && isdeny "python3 \"$S/devteam.py\" reset --yes"'
 check "what the guard forbids is still denied, never merely silent" 'isdeny "git push origin main" && isdeny "git reset --hard HEAD~1"'
-check "a write to the Conductor run state from a lane is denied (absolute) or at least never pre-approved (relative)" 'isdeny "touch $RM/.claude/dev-team/slices/M4.done" && issilent "echo x > ../../z-dev-team/slices/M4.done"'
+check "a write to the Conductor run state from a lane is denied (absolute) or at least never pre-approved (relative)" 'isdeny "touch $RM/dev-team/slices/M4.done" && issilent "echo x > ../../z-dev-team/slices/M4.done"'
 eq2() { printf '{"cwd":"%s","tool_input":{"file_path":"%s"}}' "$PW" "$1" | python3 "$G" edit; }
 check "an edit inside the footprint is pre-approved (no prompt)" '[[ "$(eq2 "$PW/src/m2.js")" == *"\"permissionDecision\": \"allow\""* ]]'
 check "an edit outside the footprint is denied with the reason" '[[ "$(eq2 "$PW/src/a.js")" == *"outside your slice footprint"* ]]'
@@ -817,7 +817,7 @@ OUT=$(D start plan.md 2>&1)
 check "start on a directory that is not a git repo initialises one and dispatches" '[[ "$OUT" == *"GIT: initialised"* && "$OUT" == *"INIT ok: 1 slices"* && "$OUT" == *"DISPATCH G1"* ]] && git -C "$GF" rev-parse --verify HEAD >/dev/null 2>&1'
 check "start prints the GLM tip (tier, peak opt-in, stats) instead of the glm-5.3 /fast tip" '[[ "$OUT" == *"TIP (GLM)"* && "$OUT" != *"/fast"* ]]'
 cd "$RM"
-check "finish --force writes a PR-ready summary.md" 'D finish --force >/dev/null 2>&1; [ -f .claude/dev-team/summary.md ] && grep -q "M1" .claude/dev-team/summary.md && grep -q "## Diff stat" .claude/dev-team/summary.md'
+check "finish --force writes a PR-ready summary.md" 'D finish --force >/dev/null 2>&1; [ -f dev-team/summary.md ] && grep -q "M1" dev-team/summary.md && grep -q "## Diff stat" dev-team/summary.md'
 
 echo "== v3.2 a CHANGES_REQUIRED review keeps its shards reserved (a resume takes a slot)"
 RV="$(newrepo rv32)"; cd "$RV"
@@ -828,10 +828,10 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch V1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/v1 -b wv1 HEAD
-( cd .claude/worktrees/v1 && D claim V1 >/dev/null 2>&1 && mktest tests/v1.test.js V1 && D commit-red v >/dev/null 2>&1 && echo i > src/v1.js && D commit-green v >/dev/null 2>&1 )
+git worktree add -q worktrees/v1 -b wv1 HEAD
+( cd worktrees/v1 && D claim V1 >/dev/null 2>&1 && mktest tests/v1.test.js V1 && D commit-red v >/dev/null 2>&1 && echo i > src/v1.js && D commit-green v >/dev/null 2>&1 )
 D next V1 >/dev/null 2>&1
-printf '## Review verdict: CHANGES_REQUIRED\n```json\n{"fixes":[{"id":"F?","title":"x","files":["src/x.js","tests/x.test.js"],"criteria":["c"]}]}\n```\n' > .claude/dev-team/reviews/r1.report.md
+printf '## Review verdict: CHANGES_REQUIRED\n```json\n{"fixes":[{"id":"F?","title":"x","files":["src/x.js","tests/x.test.js"],"criteria":["c"]}]}\n```\n' > dev-team/reviews/r1.report.md
 OUT=$(D next 2>&1)
 check "the review was harvested as CHANGES_REQUIRED with a fix queued" '[[ "$OUT" == *"REVIEW r1: CHANGES_REQUIRED"* && "$OUT" == *"queued F1"* ]]'
 check "its shard stays reserved until it is APPROVED (15 - 2 reserved - 1 pending re-review = 12 slots)" '[[ "$OUT" == *"free of 12"* ]]'
@@ -845,7 +845,7 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch M2 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/m2 -b wa2 HEAD; PW="$RA/.claude/worktrees/m2"
+git worktree add -q worktrees/m2 -b wa2 HEAD; PW="$RA/worktrees/m2"
 ( cd "$PW" && D claim M2 >/dev/null 2>&1 )
 rq() { printf '{"cwd":"%s","tool_input":{"command":%s}}' "$RA" "$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$1")" | python3 "$G" bash-ro; }
 check "sort -o (arbitrary file write dressed as a filter) is not pre-approved" 'issilent "sort -o /tmp/evil /etc/hostname" && issilent "sort -o.slice/red src/m2.js" && issilent "sort --output=../x src/m2.js"'
@@ -860,7 +860,7 @@ check "chmod +x inside the footprint is pre-approved (the mode is not a path)" '
 echo "-- read-only roles after the round"
 check "a reviewer cannot write via sort -o / find -fprint0 / an in-repo script" '[[ "$(rq "sort -o /tmp/ro /etc/hostname")" != *\"allow\"* ]] && [[ "$(rq "find . -fprint0 /tmp/ro")" != *\"allow\"* ]] && [[ "$(rq "python3 scripts/anything.py")" != *\"allow\"* ]] && [[ "$(rq "node scripts/x.js")" != *\"allow\"* ]] && [[ "$(rq "make deploy")" != *\"allow\"* ]]'
 check "a reviewer may still run the runners for evidence" '[[ "$(rq "python3 -m pytest tests -q")" == *allow* && "$(rq "make test")" == *allow* && "$(rq "go test ./...")" == *allow* ]]'
-check "a half-written research report is not harvested; a finished one is" 'RH="$(newrepo rh32)"; cd "$RH"; printf "\140\140\140json\n{\"request\":\"r\",\"commands\":{\"test\":\"echo ok\"},\"slices\":[{\"id\":\"Q1\",\"title\":\"q\",\"kind\":\"research\",\"deps\":[],\"files\":[\"docs/q.md\"],\"risk\":\"low\",\"criteria\":[\"q?\"]}]}\n\140\140\140\n" > plan.md; D init plan.md >/dev/null 2>&1; D dispatch Q1 >/dev/null 2>&1; mkdir -p .claude/dev-team/research; printf "# draft\n" > .claude/dev-team/research/Q1.md; [[ "$(D next 2>&1)" != *"RESEARCH RECORDED"* ]] && printf "## Verdict: INCONCLUSIVE\n## Findings\n- x\n" > .claude/dev-team/research/Q1.md && [[ "$(D next 2>&1)" == *"Q1: RESEARCH RECORDED"* ]]'
+check "a half-written research report is not harvested; a finished one is" 'RH="$(newrepo rh32)"; cd "$RH"; printf "\140\140\140json\n{\"request\":\"r\",\"commands\":{\"test\":\"echo ok\"},\"slices\":[{\"id\":\"Q1\",\"title\":\"q\",\"kind\":\"research\",\"deps\":[],\"files\":[\"docs/q.md\"],\"risk\":\"low\",\"criteria\":[\"q?\"]}]}\n\140\140\140\n" > plan.md; D init plan.md >/dev/null 2>&1; D dispatch Q1 >/dev/null 2>&1; mkdir -p dev-team/research; printf "# draft\n" > dev-team/research/Q1.md; [[ "$(D next 2>&1)" != *"RESEARCH RECORDED"* ]] && printf "## Verdict: INCONCLUSIVE\n## Findings\n- x\n" > dev-team/research/Q1.md && [[ "$(D next 2>&1)" == *"Q1: RESEARCH RECORDED"* ]]'
 
 # =============================================================================================
 # v4.0 — provider routing, agent rendering, the concurrency governor, measured stats
@@ -874,10 +874,10 @@ cat > plan.md <<'EOF'
 ```
 EOF
 check "a Z.ai base URL selects the GLM provider" '[[ "$(env -u DEVTEAM_PROVIDER DEVTEAM_HARNESS=other ANTHROPIC_BASE_URL=https://api.z.ai/api/anthropic python3 "$S/devteam.py" init plan.md 2>&1)" == *"PROVIDER Z.ai GLM"* ]]'
-check "a BigModel base URL in .claude/settings.json selects it too" 'mkdir -p .claude && printf "{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://open.bigmodel.cn/api/anthropic\"}}" > .claude/settings.json && [[ "$(env -u DEVTEAM_PROVIDER DEVTEAM_HARNESS=other python3 "$S/devteam.py" init plan.md --force 2>&1)" == *"PROVIDER Z.ai GLM"* ]]'
+check "a BigModel base URL in settings.json selects it too" 'mkdir -p .claude && printf "{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://open.bigmodel.cn/api/anthropic\"}}" > settings.json && [[ "$(env -u DEVTEAM_PROVIDER DEVTEAM_HARNESS=other python3 "$S/devteam.py" init plan.md --force 2>&1)" == *"PROVIDER Z.ai GLM"* ]]'
 # DEVTEAM_HARNESS=other above only isolates the URL fallthrough of detect_provider (the zcode
 # marker would short-circuit it); on a real zcode install the provider defaults to glm anyway.
-check "no base URL means Anthropic (plain fallthrough)" 'rm -f .claude/settings.json && [[ "$(env -u DEVTEAM_PROVIDER DEVTEAM_HARNESS=other python3 "$S/devteam.py" init plan.md --force 2>&1)" == *"PROVIDER Anthropic"* ]]'
+check "no base URL means Anthropic (plain fallthrough)" 'rm -f settings.json && [[ "$(env -u DEVTEAM_PROVIDER DEVTEAM_HARNESS=other python3 "$S/devteam.py" init plan.md --force 2>&1)" == *"PROVIDER Anthropic"* ]]'
 
 echo "== v4 routing: cheap first, strong where it pays, escalate on retry"
 RRT="$(newrepo rrt4)"; cd "$RRT"
@@ -901,7 +901,7 @@ D fail N1 --why "stuck" >/dev/null 2>&1; D fail T1 --why "stuck" >/dev/null 2>&1
 OUT=$(D dispatch N1 T1 2>&1)
 check "a retried slice escalates to the strong lane (the fast one already missed once)" 'grep -q "subagent_type=z-programmer-strong, description=.normal." <<<"$OUT"'
 check "a retried trivial slice leaves the lite lane too" 'grep -q "subagent_type=z-programmer-strong, description=.tiny." <<<"$OUT"'
-check "the route is recorded for stats" 'python3 -c "import json;s=json.load(open(\"$RRT/.claude/dev-team/state.json\"));assert s[\"slices\"][\"N1\"][\"route\"].startswith(\"Agent(subagent_type=z-programmer-strong\")"'
+check "the route is recorded for stats" 'python3 -c "import json;s=json.load(open(\"$RRT/dev-team/state.json\"));assert s[\"slices\"][\"N1\"][\"route\"].startswith(\"Agent(subagent_type=z-programmer-strong\")"'
 
 echo "== v4 governor: size the fan-out to what the API really serves"
 # The pro-ladder scenario pins DEVTEAM_GLM_TIER=pro on its inits (a wrapper-wide pin would shadow the
@@ -926,12 +926,12 @@ check "DEVTEAM_MAX_PARALLEL pins the window" '[[ "$(DEVTEAM_MAX_PARALLEL=2 G4 st
 DEVTEAM_GLM_TIER=pro G4 init plan.md --force >/dev/null 2>&1
 OUT=$(G4 dispatch Q1 Q2 Q3 Q4 Q5 Q6 Q7 2>&1)
 check "dispatch never exceeds the window" '[ "$(echo "$OUT" | grep -c "^=== DISPATCH")" -eq 5 ]'
-for i in 1 2; do printf '## Verdict: INCONCLUSIVE\n## Findings\n- x\n' > .claude/dev-team/research/Q$i.md; done
+for i in 1 2; do printf '## Verdict: INCONCLUSIVE\n## Findings\n- x\n' > dev-team/research/Q$i.md; done
 OUT=$(G4 next 2>&1)
 check "slow start: each finished lane widens the window by one" '[[ "$OUT" == *"GOVERNOR: 8 agents (window 8"* ]]'
 check "the widened window is used in the same call (3 still running + 3 new = 8 - 2 reserved)" '[ "$(echo "$OUT" | grep -c "^=== DISPATCH")" -eq 3 ] && [[ "$OUT" == *"0 free of 6 slots"* ]]'
 NOW=$(python3 -c 'import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"))')
-printf '{"type":"user","message":{"role":"user","content":"Read %s/.claude/dev-team/briefs/Q3.md and follow it exactly."},"timestamp":"%s"}\n{"type":"system","subtype":"api_error","level":"error","error":{"status":429,"error":{"code":"1302","message":"rate limit"}},"retryInMs":4000,"retryAttempt":1,"maxRetries":10,"timestamp":"%s"}\n' "$RGV" "$NOW" "$NOW" > "$TX/sess/subagents/agent-a1.jsonl"
+printf '{"type":"user","message":{"role":"user","content":"Read %s/dev-team/briefs/Q3.md and follow it exactly."},"timestamp":"%s"}\n{"type":"system","subtype":"api_error","level":"error","error":{"status":429,"error":{"code":"1302","message":"rate limit"}},"retryInMs":4000,"retryAttempt":1,"maxRetries":10,"timestamp":"%s"}\n' "$RGV" "$NOW" "$NOW" > "$TX/sess/subagents/agent-a1.jsonl"
 OUT=$(G4 next 2>&1)
 check "a 429/1302 api_error in a lane transcript halves the window" '[[ "$OUT" == *"THROTTLED: 1 rate-limit"*"window 8 → 4"* ]]'
 check "a halved window stops new dispatches until lanes drain" '[[ "$OUT" != *"=== DISPATCH"* ]]'
@@ -941,7 +941,7 @@ check "signals from the same burst do not cut again inside the cooldown" '[[ "$O
 check "the same transcript bytes are never counted twice" '[[ "$(G4 status 2>&1)" == *"throttle signals 2, cuts 1"* ]]'
 printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_q9","name":"Agent","input":{"description":"Q4","subagent_type":"z-investigator","prompt":"x"}}]},"timestamp":"%s"}\n{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_q9","content":[{"type":"text","text":"Concurrent subagent limit reached (20). Wait for a running agent to finish."}]}]},"timestamp":"%s"}\n' "$NOW" "$NOW" > "$TX/sess.jsonl"
 OUT=$(G4 next 2>&1)
-check "a spawn the runtime refused is detected and its slice re-queued (it never ran)" '[[ "$OUT" == *"SPAWN FAILED"*"re-queued Q4"* && "$OUT" == *"RUNTIME LIMIT"* ]] && python3 -c "import json;s=json.load(open(\"$RGV/.claude/dev-team/state.json\"));assert s[\"slices\"][\"Q4\"][\"status\"]==\"pending\" and s[\"slices\"][\"Q4\"][\"attempt\"]==0"'
+check "a spawn the runtime refused is detected and its slice re-queued (it never ran)" '[[ "$OUT" == *"SPAWN FAILED"*"re-queued Q4"* && "$OUT" == *"RUNTIME LIMIT"* ]] && python3 -c "import json;s=json.load(open(\"$RGV/dev-team/state.json\"));assert s[\"slices\"][\"Q4\"][\"status\"]==\"pending\" and s[\"slices\"][\"Q4\"][\"attempt\"]==0"'
 check "C1 (high-risk, highest priority) was launched by that widened window" 'D status | grep -q "C1     inflight"'
 printf '{"type":"user","message":{"role":"user","content":"python3 %s claim C1"},"timestamp":"%s"}\n{"type":"assistant","isApiErrorMessage":true,"message":{"role":"assistant","content":[{"type":"text","text":"API Error: 429 {\\"error\\":{\\"code\\":\\"1302\\",\\"message\\":\\"High concurrency\\"}}"}]},"uuid":"u-down","timestamp":"%s"}\n' "'$S/devteam.py'" "$NOW" "$NOW" > "$TX/sess/subagents/agent-c1.jsonl"
 OUT=$(G4 next 2>&1)
@@ -1001,7 +1001,7 @@ check "a refused spawn that is not a slice (a reviewer) is surfaced for relaunch
 
 govrepo rgh2
 G4 init plan.md >/dev/null 2>&1
-python3 - "$PWD/.claude/dev-team/state.json" <<'PY2'
+python3 - "$PWD/dev-team/state.json" <<'PY2'
 import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["gov"]["cap"]=20; json.dump(s,open(p,"w"))
 PY2
 G4 dispatch Q1 >/dev/null 2>&1
@@ -1010,7 +1010,7 @@ check "a cut during the peak halves the window really in force (ceiling 7 → 3)
 
 govrepo rgh3
 DEVTEAM_GLM_TIER=pro G4 init plan.md >/dev/null 2>&1; G4 dispatch Q1 >/dev/null 2>&1
-printf '## Verdict: INCONCLUSIVE\n## Findings\n- x\n' > .claude/dev-team/research/Q1.md
+printf '## Verdict: INCONCLUSIVE\n## Findings\n- x\n' > dev-team/research/Q1.md
 OUT=$(G4 next 2>&1)
 check "the window does not grow while it is not being used (1 lane of a 5-lane window)" '[[ "$OUT" == *"GOVERNOR: 6 agents (window 6"* ]]'
 printf '{"type":"system","subtype":"api_error","error":{"status":500,"message":"internal","headers":{"anthropic-ratelimit-requests-remaining":"5"}},"timestamp":"%s"}\n' "$(nowz)" > "$TX/sess/subagents/agent-h.jsonl"
@@ -1045,7 +1045,7 @@ echo "== parity: path matching, engine-subcommand deny, quoted text, red-done fo
 RPT="$(newrepo rpt)"; cd "$RPT"
 printf '\140\140\140json\n%s\n\140\140\140\n' '{"request":"parity","commands":{"test":"echo ok","test_file":"echo ok {files}","lint":"none","typecheck":"none","build":"none"},"slices":[{"id":"Y1","title":"y","deps":[],"files":["src/y1.js","tests/y1.test.js","hidden"],"risk":"low","criteria":["c"]}]}' > plan.md
 D init plan.md >/dev/null 2>&1; D dispatch Y1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/y1 -b wy1 HEAD; YW="$RPT/.claude/worktrees/y1"
+git worktree add -q worktrees/y1 -b wy1 HEAD; YW="$RPT/worktrees/y1"
 ( cd "$YW" && D claim Y1 >/dev/null 2>&1 )
 yedit() { printf '{"cwd":"%s","tool_input":{"file_path":"%s"}}' "$YW" "$1" | python3 "$G" edit; }
 ybash() { printf '{"cwd":"%s","tool_input":{"command":%s}}' "$YW" "$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$1")" | python3 "$G" bash; }
@@ -1059,7 +1059,7 @@ check "read-only roles may run git merge-base and git worktree list" '[[ "$(yro 
 RPR="$(newrepo rpr)"; cd "$RPR"
 printf '\140\140\140json\n%s\n\140\140\140\n' '{"request":"r","commands":{"test":"echo ok","test_file":"echo ok {files}","lint":"none","typecheck":"none","build":"none"},"slices":[{"id":"X1","title":"x1","deps":[],"files":["src/x.js","tests/x1.test.js"],"risk":"high","criteria":["c"]},{"id":"X2","title":"x2","deps":[],"files":["src/x.js","tests/x2.test.js"],"risk":"low","criteria":["c"]}]}' > plan.md
 D init plan.md >/dev/null 2>&1; D dispatch X1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/x1 -b wx1 HEAD; XW="$RPR/.claude/worktrees/x1"
+git worktree add -q worktrees/x1 -b wx1 HEAD; XW="$RPR/worktrees/x1"
 ( cd "$XW" && D claim X1 >/dev/null 2>&1 && mktest tests/x1.test.js x1 && mkdir -p src && echo stub > src/x.js && D commit-red x1 >/dev/null 2>&1 )
 check "commit-red discards a non-test stub: the RED commit holds test files only" '[ -z "$(git -C "$XW" show --name-only --format= HEAD | grep -v "^tests/")" ]'
 OUT=$(D integrate X1 2>&1)
@@ -1070,12 +1070,12 @@ check "a slice with an accepted RED still holds its footprint: the overlapping s
 RPI="$(newrepo rpi)"; cd "$RPI"
 printf '\140\140\140json\n%s\n\140\140\140\n' '{"request":"r","commands":{"test":"echo ok"},"slices":[{"id":"P1","title":"p","deps":[],"files":["src/p1.js","tests/p1.test.js"],"risk":"low","criteria":["c"]}]}' > plan.md
 D init plan.md >/dev/null 2>&1
-mkdir -p .claude/dev-team/reviews .claude/dev-team/research .claude/dev-team/logs
-printf '## Review verdict: APPROVED\n' > .claude/dev-team/reviews/r1.report.md
-printf '## Verdict: INCONCLUSIVE\n' > .claude/dev-team/research/Q9.md
-printf 'EXIT=0\n' > .claude/dev-team/logs/checkpoint-1.log
+mkdir -p dev-team/reviews dev-team/research dev-team/logs
+printf '## Review verdict: APPROVED\n' > dev-team/reviews/r1.report.md
+printf '## Verdict: INCONCLUSIVE\n' > dev-team/research/Q9.md
+printf 'EXIT=0\n' > dev-team/logs/checkpoint-1.log
 D init plan.md --force >/dev/null 2>&1
-check "init --force removes the previous run reviews, research notes and logs" '[ ! -e .claude/dev-team/reviews/r1.report.md ] && [ ! -e .claude/dev-team/research/Q9.md ] && [ ! -e .claude/dev-team/logs/checkpoint-1.log ]'
+check "init --force removes the previous run reviews, research notes and logs" '[ ! -e dev-team/reviews/r1.report.md ] && [ ! -e dev-team/research/Q9.md ] && [ ! -e dev-team/logs/checkpoint-1.log ]'
 printf '\140\140\140json\n%s\n\140\140\140\n' '{"request":"r","commands":{"test":"echo ok"},"slices":[{"id":"Z1","title":"z","deps":"Z0","files":"src/z.js","risk":"low","criteria":["c"]}]}' > badtypes.md
 OUT=$(D init badtypes.md --force 2>&1)
 check "a plan with wrongly typed slice fields is refused with a message, not a traceback" '[[ "$OUT" != *Traceback* && -n "$OUT" ]]'
@@ -1123,8 +1123,8 @@ cat > plan.md <<'EOF'
 EOF
 mkprog() { # id: worktree + claim + RED + GREEN, in the current repo
   local id=$1 lc; lc=$(echo "$id" | tr A-Z a-z)
-  git worktree add -q ".claude/worktrees/$lc" -b "wt-$lc" HEAD
-  ( cd ".claude/worktrees/$lc" && D claim "$id" >/dev/null 2>&1 && mktest "tests/$lc.test.js" "$id" \
+  git worktree add -q "worktrees/$lc" -b "wt-$lc" HEAD
+  ( cd "worktrees/$lc" && D claim "$id" >/dev/null 2>&1 && mktest "tests/$lc.test.js" "$id" \
     && D commit-red "$id" >/dev/null 2>&1 && echo "exports.$lc = 1;" > "src/$lc.js" && D commit-green "$id" >/dev/null 2>&1 )
 }
 D init plan.md >/dev/null 2>&1
@@ -1132,7 +1132,7 @@ OUT=$(D dispatch P1 P2 P3 2>&1)
 check "dispatch ends with the exact launch count" '[[ "$OUT" == *"LAUNCH 3: emit exactly 3 Agent call(s) (ok, bad, slow)"* ]]'
 check "the launch line is the LAST line" '[[ "$(printf "%s\n" "$OUT" | tail -1)" == LAUNCH* ]]'
 mkprog P1; mkprog P2; mkprog P3
-touch .claude/worktrees/p2/.failflag .claude/worktrees/p3/.slowflag
+touch worktrees/p2/.failflag worktrees/p3/.slowflag
 OUT=$(DEVTEAM_PROOF=on D integrate P1 P2 2>&1)
 check "proof: a lane whose gate passes under the engine merges, and the merge says what was proven" '[[ "$OUT" == *"P1: MERGED"* && "$OUT" == *"proof passed: tests"* ]]'
 check "proof: a lane whose tests fail when the ENGINE runs them is rejected" '[[ "$OUT" == *"P2: REJECTED — PROOF FAILED"* && "$OUT" == *"exited 1"* ]]'
@@ -1167,7 +1167,7 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch X1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/x1 -b wt-x1 HEAD; XW="$RS/.claude/worktrees/x1"; mkdir -p "$XW/tests"
+git worktree add -q worktrees/x1 -b wt-x1 HEAD; XW="$RS/worktrees/x1"; mkdir -p "$XW/tests"
 ( cd "$XW" && D claim X1 >/dev/null 2>&1 )
 check "commit-red refuses a skipped test" '( cd "$XW" && printf "test(\"a\", () => { assert.equal(compute(), 2); });\ntest.skip(\"b\", () => { assert.equal(compute(), 3); });\n" > tests/x1.test.js && D commit-red x 2>&1 | grep -q "disables or isolates" )'
 check "commit-red refuses an assertion that can never fail" '( cd "$XW" && printf "test(\"a\", () => { assert.equal(1, 1); });\n" > tests/x1.test.js && D commit-red x 2>&1 | grep -q "can never fail" )'
@@ -1207,11 +1207,11 @@ cat > plan.md <<'EOF'
 ```
 EOF
 D init plan.md >/dev/null 2>&1; D dispatch U1 >/dev/null 2>&1
-git worktree add -q .claude/worktrees/u1 -b wt-u1 HEAD
-check "commit-red refuses a test that drops the criterion's concrete value" '( cd .claude/worktrees/u1 && D claim U1 >/dev/null 2>&1 && mkdir -p tests && printf "test(\"a\", () => { assert.equal(status(), 200); });\n" > tests/u1.test.js && D commit-red u 2>&1 | grep -q "names 404" )'
-check "commit-red accepts a test that asserts the criterion value" '( cd .claude/worktrees/u1 && mkdir -p tests && printf "test(\"a\", () => { assert.equal(status(), 404); });\n" > tests/u1.test.js && D commit-red u 2>&1 | grep -q "RED committed" )'
-python3 -c 'import json; p=".claude/dev-team/state.json"; d=json.load(open(p)); d["slices"]["U1"]["dispatched"]=1; d["slices"]["U1"].pop("relaunch_at", None); json.dump(d, open(p,"w"))'
-rm -f .claude/dev-team/slices/U1.claim.json
+git worktree add -q worktrees/u1 -b wt-u1 HEAD
+check "commit-red refuses a test that drops the criterion's concrete value" '( cd worktrees/u1 && D claim U1 >/dev/null 2>&1 && mkdir -p tests && printf "test(\"a\", () => { assert.equal(status(), 200); });\n" > tests/u1.test.js && D commit-red u 2>&1 | grep -q "names 404" )'
+check "commit-red accepts a test that asserts the criterion value" '( cd worktrees/u1 && mkdir -p tests && printf "test(\"a\", () => { assert.equal(status(), 404); });\n" > tests/u1.test.js && D commit-red u 2>&1 | grep -q "RED committed" )'
+python3 -c 'import json; p="dev-team/state.json"; d=json.load(open(p)); d["slices"]["U1"]["dispatched"]=1; d["slices"]["U1"].pop("relaunch_at", None); json.dump(d, open(p,"w"))'
+rm -f dev-team/slices/U1.claim.json
 OUT=$(DEVTEAM_UNCLAIMED_S=10 D next 2>&1)
 check "a dispatched slice that never claimed is reprinted" '[[ "$OUT" == *"UNCLAIMED"* && "$OUT" == *"claim U1"* ]]'
 OUT2=$(DEVTEAM_UNCLAIMED_S=10 D next 2>&1)
@@ -1246,8 +1246,8 @@ OUT=$(DX init plan.md 2>&1)
 check "the default profile is still balanced with the split on" '[[ "$OUT" == *"PROFILE balanced"* ]]'
 OUT=$(DX dispatch S1 2>&1)
 check "a balanced code slice dispatches as RED (strong lane)" '[[ "$OUT" == *"DISPATCH S1 [CODE/RED]"* && "$OUT" == *"z-programmer-strong"* ]]'
-git worktree add -q .claude/worktrees/r1 -b wt-r1 HEAD
-( cd .claude/worktrees/r1 && DX claim S1 >/dev/null 2>&1 && cat > tests/test_sub.py <<'EOF'
+git worktree add -q worktrees/r1 -b wt-r1 HEAD
+( cd worktrees/r1 && DX claim S1 >/dev/null 2>&1 && cat > tests/test_sub.py <<'EOF'
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from src.sub import sub
@@ -1268,16 +1268,16 @@ EOF
 DX commit-red "sub neg guard" >/dev/null 2>&1 )
 OUT=$(DX next S1 2>&1)
 check "next accepts RED and launches GREEN in the same call (no second dispatch)" '[[ "$OUT" == *"S1: RED accepted"* && "$OUT" == *"GREEN launched below"* && "$OUT" == *"DISPATCH S1 [CODE/GREEN]"* ]]'
-git worktree add -q .claude/worktrees/g1 -b wt-g1 HEAD
-( cd .claude/worktrees/g1 && DX claim S1 >/dev/null 2>&1 \
+git worktree add -q worktrees/g1 -b wt-g1 HEAD
+( cd worktrees/g1 && DX claim S1 >/dev/null 2>&1 \
   && printf 'def sub(a, b):\n    return a - b\n' > src/sub.py \
   && DX commit-green "guard" >/dev/null 2>&1 )
-check "claim reset the GREEN worktree onto the RED commit" '( cd .claude/worktrees/g1 && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S1)" )'
+check "claim reset the GREEN worktree onto the RED commit" '( cd worktrees/g1 && git log --format=%s -n 2 | sed -n 2p | grep -q "test(S1)" )'
 OUT=$(DX next S1 2>&1)
 check "a GREEN slice holds for the attack gate instead of merging" '[[ "$OUT" == *"ATTACK S1"* && "$OUT" != *"S1: MERGED"* ]]'
 check "the attack launch goes to the spot reviewer in MODE: ATTACK" '[[ "$OUT" == *"=== ATTACK S1"* && "$OUT" == *"z-spot-reviewer"* && "$OUT" == *"MODE: ATTACK"* ]]'
-mkdir -p .claude/dev-team/reviews
-cat > .claude/dev-team/reviews/attack-S1.md <<'EOF'
+mkdir -p dev-team/reviews
+cat > dev-team/reviews/attack-S1.md <<'EOF'
 ATTACK-FILE
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -1295,7 +1295,7 @@ EOF
 OUT=$(DX next 2>&1)
 check "an attack that fails on the slice and passes on the parent is a BLOCKER" '[[ "$OUT" == *"ATTACK BLOCKER S1"* && "$OUT" != *"S1: MERGED"* ]]'
 check "the blocked slice still holds (green-proved, not merged, not failed)" 'D status | grep -q "S1     green-proved"'
-( cd .claude/worktrees/g1 \
+( cd worktrees/g1 \
   && printf 'def sub(a, b):\n    if b < 0:\n        raise ValueError("negative addend")\n    return a + b\n' > src/sub.py \
   && DX commit-green "fix the parent behavior" >/dev/null 2>&1 )
 OUT=$(DX next 2>&1)
@@ -1310,8 +1310,8 @@ mkdir -p src tests && echo base > src/a.js
 # import); RED fails because the stub returns the wrong value
 printf 'def one():\n    return 0\n' > src/one.py
 git add -A && git commit -qm init
-mkdir -p .claude/dev-team && echo "slow $(date +%s) selftest" > .claude/dev-team/mode
-echo "short $(date +%s)" > .claude/dev-team/pace
+mkdir -p dev-team && echo "slow $(date +%s) selftest" > dev-team/mode
+echo "short $(date +%s)" > dev-team/pace
 cat > plan.md <<'EOF'
 # slow plan
 ```json
@@ -1322,12 +1322,12 @@ EOF
 OUT=$(DEVTEAM_PROOF=on D init plan.md 2>&1)
 check "slow stamp refuses turbo: PROFILE strict and MUTANT in one line" \
   '[[ "$OUT" == *"PROFILE strict (mode stamp slow; turbo refused)"* && "$OUT" == *"MUTANT gate before review"* ]]'
-check "a stale short pace file did not mark the slice quick" '! grep -q "\"quick\": true" .claude/dev-team/state.json'
+check "a stale short pace file did not mark the slice quick" '! grep -q "\"quick\": true" dev-team/state.json'
 D dispatch S1 >/dev/null 2>&1
 
 echo "-- a weak suite: MUTANT weak holds the merge"
-git worktree add -q ".claude/worktrees/sw1" -b wt-sw1 HEAD
-( cd .claude/worktrees/sw1 && D claim S1 > "$R3/claim-S1.out" 2>&1
+git worktree add -q "worktrees/sw1" -b wt-sw1 HEAD
+( cd worktrees/sw1 && D claim S1 > "$R3/claim-S1.out" 2>&1
   mkdir -p tests
   cat > tests/test_one.py <<'PY'
 import os
@@ -1357,8 +1357,8 @@ check "the weak gate points at retry (tests are frozen after RED)" '[[ "$OUT" ==
 echo "-- retry with a stronger RED: MUTANT ok merges"
 D retry S1 --note "MUTANT weak: bind got in the first assert so deleting it fails the second" >/dev/null 2>&1
 D dispatch S1 >/dev/null 2>&1
-git worktree add -q ".claude/worktrees/sw2" -b wt-sw2 HEAD
-( cd .claude/worktrees/sw2 && D claim S1 > "$R3/claim-S1b.out" 2>&1
+git worktree add -q "worktrees/sw2" -b wt-sw2 HEAD
+( cd worktrees/sw2 && D claim S1 > "$R3/claim-S1b.out" 2>&1
   mkdir -p tests
   cat > tests/test_one.py <<'PY'
 import os

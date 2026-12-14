@@ -39,7 +39,7 @@ Conductor commands (run in the integration checkout):
   checkpoint [--result pass|fail] [--note ...]
   status                    compact progress table (+ provider and governor window)
   stats [--all]             measured per role/model: requests, output tokens, cache hit, effort sent, API
-                            errors, wall time — read from Claude Code transcripts only (DEVTEAM_TRANSCRIPTS_DIR or ~/.claude/projects); empty under ZCode
+                            errors, wall time — read from Claude Code transcripts only (DEVTEAM_TRANSCRIPTS_DIR or ~/projects); empty under ZCode
   finish                    final cleanup + summary
   reset --yes               delete run state
 
@@ -122,12 +122,12 @@ try:
 except ImportError:  # pragma: no cover
     fcntl = None
 
-STATE_DIRNAME = ".claude/dev-team"
+STATE_DIRNAME = "dev-team"
 POINTER_FILE = "dev-team-root"  # lives inside the shared .git dir
 DEP_DIRS = ["node_modules", ".venv", "venv", "vendor", ".pnpm-store", "Pods", ".dart_tool"]
 ENV_FILES = [".env", ".env.local", ".env.test", ".env.development"]
 # bare names (no trailing slash) so that symlinked dependency dirs are ignored too
-EXCLUDE_LINES = [".claude/worktrees/", ".claude/dev-team/", ".claude/agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
+EXCLUDE_LINES = ["worktrees/", "dev-team/", "agent-memory-local/", ".slice/"] + DEP_DIRS + ENV_FILES
 NO_SIGN = ["-c", "commit.gpgsign=false"]  # signing prompts would stall every background agent
 LOCKED_CMDS = {"init", "start", "ready", "dispatch", "integrate", "next", "fail", "retry", "bind",
                "add-fix", "add-fixes", "review-batch", "review-done", "verify-brief", "checkpoint",
@@ -1158,9 +1158,9 @@ def parse_writing_plan(text):
 
 def cmd_adopt(a):
     """Turn a z-writing-plans Markdown plan into an engine plan: append the ```json block the
-    engine reads, copy each task's step body to .claude/dev-team/bodies/<id>.md (named in the
+    engine reads, copy each task's step body to dev-team/bodies/<id>.md (named in the
     slice's context, so a lane follows the plan's own tests and code), and write
-    .claude/dev-team/plan.md. Deterministic; nothing is written when the plan is not adoptable."""
+    dev-team/plan.md. Deterministic; nothing is written when the plan is not adoptable."""
     root = toplevel()
     text = Path(a.plan).read_text(encoding="utf-8")
     for b in re.findall(r"```json\s*\n(.*?)\n```", text, flags=re.S):
@@ -1227,11 +1227,11 @@ def cmd_adopt(a):
     out(f"BODIES: {bodies} (each lane reads its own task body first)")
     if process_only:
         out("NOTE: every step of " + ", ".join(process_only) + " reads as process (run, commit) — sharpen "
-            "their `criteria` in .claude/dev-team/plan.md before `start`.")
+            "their `criteria` in dev-team/plan.md before `start`.")
     if test == "none":
         out("NOTE: commands.test is none — fill in the repo's real test command (as `devteam.py probe` "
-            "prints it) in .claude/dev-team/plan.md before `start`.")
-    out(f"NEXT: python3 {sp} start .claude/dev-team/plan.md")
+            "prints it) in dev-team/plan.md before `start`.")
+    out(f"NEXT: python3 {sp} start dev-team/plan.md")
 
 
 # ----------------------------------------------------------------------------- state ops
@@ -1355,7 +1355,7 @@ PACE_TTL_S = 1800
 
 
 def mode_stamp(root):
-    """fast, slow, or empty for <root>/.claude/dev-team/mode, by the shared handoff rule.
+    """fast, slow, or empty for <root>/dev-team/mode, by the shared handoff rule.
 
     The handoff prelude writes it; under `slow` the engine forces the strict
     profile and runs the mutant gate after GREEN. A slow stamp expires and
@@ -2516,10 +2516,10 @@ def lane_worktree_path(root, sid):
 
 
 def ensure_worktree_exclude(root):
-    """List `.claude/worktrees/` in the repo's LOCAL exclude (git-path info/exclude), once."""
+    """List `worktrees/` in the repo's LOCAL exclude (git-path info/exclude), once."""
     p = Path(git(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], root))
     p.parent.mkdir(parents=True, exist_ok=True)
-    line = ".claude/worktrees/"
+    line = "worktrees/"
     cur = p.read_text() if p.exists() else ""
     if line in cur.splitlines():
         return
@@ -5191,7 +5191,7 @@ def cmd_claim(a):
 
 
 def _finish_marker(kind, a, note):
-    """Lane-side finish marker: `<root>/.claude/dev-team/slices/<id>.done|.blocked`, the same
+    """Lane-side finish marker: `<root>/dev-team/slices/<id>.done|.blocked`, the same
     record the guard Stop gate writes (on harnesses whose subagent sessions run no hooks, this
     command is the only way `next` can see a finished lane). Runs INSIDE the slice worktree.
     `done` is refused while the lane still owes work - a dirty tree, or no commit on the branch:

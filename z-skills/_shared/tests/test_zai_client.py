@@ -119,7 +119,7 @@ class TestFindKey(unittest.TestCase):
 
     def test_file_order(self):
         self.put(".zcode/auth.json", {"key": "y" * 20})
-        self.put(".claude/settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
+        self.put("settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
         self.assertEqual(zai_client.find_key(), ("c" * 20, self.put and
                          os.path.join(self.home, ".claude", "settings.json")))
 
@@ -130,7 +130,7 @@ class TestFindKey(unittest.TestCase):
         self.assertEqual(zai_client.find_key(), ("z" * 20, "env:ZAI_API_KEY"))
 
     def test_field_filter(self):
-        self.put(".claude/settings.json",
+        self.put("settings.json",
                  {"env": {"token": "t" * 30,
                           "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic"},
                   "apiKey": "short"})
@@ -170,7 +170,7 @@ class TestNoAnthropicKey(_HomeCase):
         self.assertEqual(zai_client.find_key(("ANTHROPIC_API_KEY",)), (None, None))
 
     def test_settings_field_never_used(self):
-        self.put(".claude/settings.json", {"env": {"ANTHROPIC_API_KEY": "a" * 20}})
+        self.put("settings.json", {"env": {"ANTHROPIC_API_KEY": "a" * 20}})
         self.assertEqual(zai_client.find_key(), (None, None))
 
     def test_auth_token_still_used(self):

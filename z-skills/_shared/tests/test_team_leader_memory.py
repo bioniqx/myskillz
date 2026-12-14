@@ -13,7 +13,7 @@ LEADER = SKILL / "agents" / "z-team-leader.md"
 
 ZCODE_FM_KEYS = ["name", "description", "color", "thoughtLevel", "maxTurns", "injectAgentsMd"]
 
-MEM_RE = re.compile(r"`?(\.claude/[^\s`]*MEMORY\.md)`?")
+MEM_RE = re.compile(r"`?(\[^\s`]*MEMORY\.md)`?")
 
 
 class TeamLeaderMemory(unittest.TestCase):
@@ -48,7 +48,7 @@ class TeamLeaderMemory(unittest.TestCase):
     def test_memory_path_outside_reset_state_dir(self):
         self.assertTrue(self.paths)
         for rel in self.paths:
-            self.assertFalse(rel.startswith(".claude/dev-team/"), f"{rel} is deleted by reset --yes")
+            self.assertFalse(rel.startswith("dev-team/"), f"{rel} is deleted by reset --yes")
 
     def test_frontmatter_is_final_zcode(self):
         fm = self.text.split("\n---\n")[0]

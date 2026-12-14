@@ -245,7 +245,7 @@ npx skills add AbhishekBarali/awesome-gamedev-agent-skills
 
 | Agent | Skills directory |
 |-------|------------------|
-| Claude Code | `.claude/skills/` |
+| Claude Code | `skills/` |
 | Codex · Gemini CLI · GitHub Copilot | `.agents/skills/` _(shared path)_ |
 | Cursor | `.cursor/skills/` _(also reads `.agents/skills/`)_ |
 | Windsurf | `.windsurf/skills/` |

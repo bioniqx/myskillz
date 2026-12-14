@@ -548,7 +548,7 @@ PRE-RETRIEVED EXCERPTS:
 48| class PathMatchesTests(unittest.TestCase):
 49|     def test_only_a_literal_dot_slash_is_stripped(self):
 50|         self.assertFalse(G.path_matches(".env", "env"))
-51|         self.assertFalse(G.path_matches(".claude/x", "claude/"))
+51|         self.assertFalse(G.path_matches("x", "claude/"))
 52|         self.assertTrue(G.path_matches("./src/a.py", "src/a.py"))
 53| 
 54| 
@@ -4453,13 +4453,13 @@ PRE-RETRIEVED EXCERPTS:
 65|                              ("zai-underscore-0123456789", "env:Z_AI_API_KEY"))
 66| 
 67|     def test_claude_settings_local_is_read(self):
-68|         p = self.put(".claude/settings.local.json",
+68|         p = self.put("settings.local.json",
 69|                      {"env": {"ZAI_API_KEY": "local-key-0123456789abcd"}})
 70|         with self.env():
 71|             self.assertEqual(audit.discover_key(), ("local-key-0123456789abcd", p))
 72| 
 73|     def test_token_field_and_short_values_are_ignored(self):
-74|         self.put(".claude/settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
+74|         self.put("settings.json", {"token": "token-field-0123456789", "apiKey": "short"})
 75|         with self.env():
 76|             self.assertEqual(audit.discover_key(), (None, None))
 77| 
@@ -4862,7 +4862,7 @@ PRE-RETRIEVED EXCERPTS:
 80| 
 81|     def test_file_order(self):
 82|         self.put(".zcode/auth.json", {"key": "y" * 20})
-83|         self.put(".claude/settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
+83|         self.put("settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "c" * 20}})
 84|         self.assertEqual(zai_client.find_key(), ("c" * 20, self.put and
 85|                          os.path.join(self.home, ".claude", "settings.json")))
 86| 
@@ -4873,7 +4873,7 @@ PRE-RETRIEVED EXCERPTS:
 91|         self.assertEqual(zai_client.find_key(), ("z" * 20, "env:ZAI_API_KEY"))
 92| 
 93|     def test_field_filter(self):
-94|         self.put(".claude/settings.json",
+94|         self.put("settings.json",
 95|                  {"env": {"token": "t" * 30,
 96|                           "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic"},
 97|                   "apiKey": "short"})

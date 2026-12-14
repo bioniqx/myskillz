@@ -129,7 +129,7 @@ class CheckFastChain(unittest.TestCase):
         self.assertIn("HANDOFF z-dev-team", out)
         # plan_tool's NEXT-EXTRA names the adopt-then-start order.
         self.assertIn("devteam.py adopt %s" % self.plan, out)
-        self.assertIn("devteam.py start .claude/dev-team/plan.md", out)
+        self.assertIn("devteam.py start dev-team/plan.md", out)
         self.assertIn("NEXT-EXTRA: FAST chain: skip z-dev-team's open.", out)
         self.assertIn("RESULT next action=handoff name=z-dev-team", out)
         self.assertLess(out.index("OK plan:"), out.index("HANDOFF z-dev-team"))

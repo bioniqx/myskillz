@@ -107,7 +107,7 @@ def fast_slice_order(devteam_py):
         "Do not write the eight-heading spec. Do not call z-writing-plans. "
         "Do not launch a design lane. A design-only request stops after a "
         "short answer. A request that asks to build: in this same turn write "
-        ".claude/dev-team/plan.md with one json fence. The fence holds "
+        "dev-team/plan.md with one json fence. The fence holds "
         "request, \"profile\": \"balanced\", commands.test and "
         "commands.test_file copied from the repo. Do not write none, and do "
         "not set profile to turbo or spike: FAST is not the no-test profile. "
@@ -115,7 +115,7 @@ def fast_slice_order(devteam_py):
         "one behavior. At most 3 slices, and only when their files do not "
         "overlap. Each code slice has id, title, files with one source path "
         "and one test path, criteria as testable lines, and risk. Then run "
-        "python3 %s start .claude/dev-team/plan.md and follow the printed "
+        "python3 %s start dev-team/plan.md and follow the printed "
         "LAUNCH and WATCH. Tests stay first, and the engine re-runs them. "
         "Do not re-run open."
         % devteam_py
@@ -359,19 +359,19 @@ BORROW = (
      "Hypothesis: [ONE].\n"
      "Command: [exact command].\n"
      "FIX: n/a"),
-    ("z-investigator", "z-dev-team", ".claude/dev-team/research/",
+    ("z-investigator", "z-dev-team", "dev-team/research/",
      "read-only survey or one root-cause angle",
-     "Briefing: [PATH under .claude/dev-team/research/]. Read it first.\n"
+     "Briefing: [PATH under dev-team/research/]. Read it first.\n"
      "Question: [ONE]. Angle: [ANGLE]. Sibling angles (stay out): [SIBLINGS].\n"
      "Report: [same directory]/[slug].md"),
-    ("z-spot-reviewer", "z-dev-team", ".claude/dev-team/reviews/",
+    ("z-spot-reviewer", "z-dev-team", "dev-team/reviews/",
      "read-only correctness and security review of a diff",
-     "Briefing: [PATH under .claude/dev-team/reviews/]. Read it first.\n"
+     "Briefing: [PATH under dev-team/reviews/]. Read it first.\n"
      "It names the request, acceptance criteria, file scope, git diff command, "
      "test command, and the report path in that same directory."),
-    ("z-code-reviewer", "z-dev-team", ".claude/dev-team/reviews/",
+    ("z-code-reviewer", "z-dev-team", "dev-team/reviews/",
      "read-only full review of a diff against acceptance criteria",
-     "Briefing: [PATH under .claude/dev-team/reviews/]. Read it first.\n"
+     "Briefing: [PATH under dev-team/reviews/]. Read it first.\n"
      "It names the request, acceptance criteria, file scope, git diff command, "
      "test command, and the report path in that same directory."),
     ("z-doc-writer", "z-doc-generator", "the one markdown path in the prompt",
@@ -579,13 +579,23 @@ def _ring_handoff(self_name, target, because, seen):
 
 
 def read_hint(name):
+    # The sibling skill next to this file's own skill root comes first: that is the
+    # tree the caller actually runs from (ZCode, WorkBuddy AI, or a custom data dir).
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = os.path.dirname(here)
+    # _shared/ holds this file one level above a skill folder in the source tree.
+    if not os.path.isdir(os.path.join(root, name)) and os.path.isdir(os.path.join(here, name)):
+        root = here
     roots = (
-        "~/.zcode/skills/%s/SKILL.md",
-        ".zcode/skills/%s/SKILL.md",
-        ".agents/skills/%s/SKILL.md",
-        "~/.agents/skills/%s/SKILL.md",
+        os.path.join(root, name, "SKILL.md"),
+        "~/.zcode/skills/%s/SKILL.md" % name,
+        ".zcode/skills/%s/SKILL.md" % name,
+        "~/.workbuddy-ai/skills/%s/SKILL.md" % name,
+        ".workbuddy-ai/skills/%s/SKILL.md" % name,
+        ".agents/skills/%s/SKILL.md" % name,
+        "~/.agents/skills/%s/SKILL.md" % name,
     )
-    paths = ", ".join(root % name for root in roots)
+    paths = ", ".join(roots)
     return (
         "stop this skill. Read the first of these files that exists and follow it from the top: %s. "
         "Its rules replace this skill. On that skill's handoff command, stdin starts with the "
@@ -1343,7 +1353,7 @@ def _slow_fit_next(width, scripts, self_name):
         body += "Do not start the chain: this line is the SLOW approval. "
         reviewer = "handoff.py borrow --self z-brainstorming --agent z-spot-reviewer"
     else:
-        reviewer = "one lane, briefed under .claude/dev-team/reviews/"
+        reviewer = "one lane, briefed under dev-team/reviews/"
     tail = ("A load-bearing fact gets one web lane. "
             "After the tests pass, bind each new assertion: CLAIM <assertion "
             "text> :: <file>:<line> lines on stdin to python3 %s claim --root "
@@ -1685,7 +1695,7 @@ def _prelude(args, text):
                        "code or one web lane, and SendMessage the answer. Do "
                        "not call next until a lane has finished. After "
                        "devteam finish, one z-code-reviewer pass on the final "
-                       "delta, briefed under .claude/dev-team/reviews/. "
+                       "delta, briefed under dev-team/reviews/. "
                        "%sDo not re-run open." % _SLOW_REVIEW
                        ) + _slow_ship("After that review is clean, and not before")
         if mode == "fast" and pace == "full":

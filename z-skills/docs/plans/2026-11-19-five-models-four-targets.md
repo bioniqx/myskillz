@@ -4,7 +4,7 @@
 > agent or human engineer can execute it with only a shell, a code editor, and
 > git. Follow the Execution Protocol below.
 
-**Goal:** Make every skill folder's model layer name and correctly address the five session models (`GLM-5.3-Flash`, `DeepSeek V4.1 Flash`, `GLM 5.3`, `DeepSeek V4 Pro`, `Claude Sonnet 5.5`), and install all eleven skills completely into the four harness targets (`~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills`, `~/.zcode/skills`).
+**Goal:** Make every skill folder's model layer name and correctly address the five session models (`GLM-5.3-Flash`, `DeepSeek V4.1 Flash`, `GLM 5.3`, `DeepSeek V4 Pro`, `Claude Sonnet 5.5`), and install all eleven skills completely into the four harness targets (`~/.agents/skills`, `~/skills`, `~/.config/opencode/skills`, `~/.zcode/skills`).
 
 **Architecture:** Three wording/pin edits inside the existing model layer (the shared GUARD line, the pin vocabulary, four tuning docs, the model-naming lines in bodies and agents) plus one new front-end installer (`install-all.sh`) that delegates the first target to `install-zcode.sh` and adds three copy targets. No engine, scoring, gate or hook behavior changes; agents keep following the session model.
 
@@ -728,7 +728,7 @@ class InstallAllTests(unittest.TestCase):
     def test_plain_targets_get_every_skill_as_is(self):
         r = self.run_script("--only", "agents,claude")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        for target in (".agents/skills", ".claude/skills"):
+        for target in (".agents/skills", "skills"):
             for skill in SKILLS:
                 d = self.skill_dir(target, skill)
                 self.assertTrue(os.path.isfile(os.path.join(d, "SKILL.md")), d)
@@ -802,7 +802,7 @@ Create `z-skills/install-all.sh`:
 #   zcode    delegates to install-zcode.sh (skills, agents, commands,
 #            manifest, flash pin) - unchanged
 #   agents   <home>/.agents/skills/<name>/        folder as-is minus junk
-#   claude   <home>/.claude/skills/<name>/        folder as-is minus junk
+#   claude   <home>/skills/<name>/        folder as-is minus junk
 #   opencode ${XDG_CONFIG_HOME:-<home>/.config}/opencode/skills/<name>/
 #            folder with agents/ placed under opencode/agents/, existing
 #            opencode/commands/*.md bodies preserved verbatim (opencode
@@ -870,7 +870,7 @@ elif [ "$DRY" -eq 1 ]; then
 fi
 
 # Two plain targets: the skill folder as-is, minus junk.
-for T in agents:.agents/skills claude:.claude/skills; do
+for T in agents:.agents/skills claude:skills; do
     LABEL=${T%%:*}
     DIR=${T#*:}
     has "$LABEL" || continue
@@ -1025,7 +1025,7 @@ Expected: `== done (zcode,agents,claude,opencode)` and per-target skill counts (
 
 - [ ] **Step 3: Verify the four installed targets**
 
-Run: `for t in ~/.agents/skills ~/.claude/skills ~/.config/opencode/skills ~/.zcode/skills; do echo "$t: $(ls -d $t/z-* 2>/dev/null | wc -l | tr -d ' ') skills"; done`
+Run: `for t in ~/.agents/skills ~/skills ~/.config/opencode/skills ~/.zcode/skills; do echo "$t: $(ls -d $t/z-* 2>/dev/null | wc -l | tr -d ' ') skills"; done`
 Expected: `11` for each of the four targets.
 
 Run: `ls ~/.config/opencode/skills/z-brainstorming/opencode/agents/ && cat ~/.config/opencode/skills/z-brainstorming/.oc-major`

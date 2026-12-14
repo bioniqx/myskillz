@@ -213,7 +213,7 @@ heart of the standard. Every rule above and rubric item below traces back to one
 The `SKILL.md` open standard is the portable core. The full per-agent breakdown lives in
 [`COMPATIBILITY.md`](COMPATIBILITY.md); the rules an author must internalize:
 
-- **Skills load natively across the ecosystem.** Claude Code (`.claude/skills/`), Claude.ai (zip
+- **Skills load natively across the ecosystem.** Claude Code (`skills/`), Claude.ai (zip
   upload), Cursor, Windsurf, Cline, Codex, Gemini CLI, GitHub Copilot, Kiro (`.kiro/skills/`),
   VS Code and many more read `SKILL.md` directly. `.agents/skills/<name>/SKILL.md` is the shared
   directory several CLI agents read.

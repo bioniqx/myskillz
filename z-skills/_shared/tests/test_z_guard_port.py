@@ -48,7 +48,7 @@ class GuardCase(unittest.TestCase):
 class PathMatchesTests(unittest.TestCase):
     def test_only_a_literal_dot_slash_is_stripped(self):
         self.assertFalse(G.path_matches(".env", "env"))
-        self.assertFalse(G.path_matches(".claude/x", "claude/"))
+        self.assertFalse(G.path_matches("x", "claude/"))
         self.assertTrue(G.path_matches("./src/a.py", "src/a.py"))
 
 
@@ -72,8 +72,8 @@ class MetadataWritePatternTests(GuardCase):
     def test_slice_and_run_state_writes_are_denied(self):
         self.assertTrue(self.denied("bash", "python3 -c \"open('.slice/red','w')\""))
         self.assertTrue(self.denied("bash", "python3 -c \"from pathlib import Path; Path('.slice/red').write_text('x')\""))
-        self.assertTrue(self.denied("bash", "python3 -c \"open('.claude/dev-team/state.json','w')\""))
-        self.assertTrue(self.denied("bash", "echo x > .claude/dev-team/state.json"))
+        self.assertTrue(self.denied("bash", "python3 -c \"open('dev-team/state.json','w')\""))
+        self.assertTrue(self.denied("bash", "echo x > dev-team/state.json"))
 
 
 class ReadOnlyRoleTests(GuardCase):

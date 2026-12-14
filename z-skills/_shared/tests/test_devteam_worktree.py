@@ -141,16 +141,16 @@ class WorktreeAtDispatch(unittest.TestCase):
     def test_exclude_receives_the_worktrees_line_once(self):
         excl = Path(devteam.git(["rev-parse", "--path-format=absolute", "--git-path",
                                  "info/exclude"], self.root))
-        lines = [ln for ln in excl.read_text().splitlines() if ln != ".claude/worktrees/"]
+        lines = [ln for ln in excl.read_text().splitlines() if ln != "worktrees/"]
         excl.write_text("\n".join(lines) + "\n", encoding="utf-8")   # pretend init never added it
         self.dispatch()
-        self.assertIn(".claude/worktrees/", excl.read_text().splitlines())
+        self.assertIn("worktrees/", excl.read_text().splitlines())
         st = devteam.load_state(self.root)
         st["slices"]["T01"]["status"] = "pending"
         devteam.save_state(self.root, st)
         self.dispatch()
-        self.assertEqual([ln for ln in excl.read_text().splitlines() if ln == ".claude/worktrees/"],
-                         [".claude/worktrees/"])                      # appended once, never twice
+        self.assertEqual([ln for ln in excl.read_text().splitlines() if ln == "worktrees/"],
+                         ["worktrees/"])                      # appended once, never twice
 
     def test_non_zcode_keeps_the_old_prompt_and_creates_nothing(self):
         with mock.patch.dict(os.environ, {"DEVTEAM_HARNESS": "other"}):

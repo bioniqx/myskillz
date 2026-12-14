@@ -55,7 +55,7 @@ remaining closers will.
    shape of a web claim. It never fetches. A dated, well-formed, invented URL passes `send`.
    The tuning doc states this limit on purpose (hermetic, no network).
 3. **Plan authorship.** On any task that is not a one-line edit, the Conductor, in a long
-   session, writes `.claude/dev-team/plan.md`. Flash's instruction-following gap shows up as
+   session, writes `dev-team/plan.md`. Flash's instruction-following gap shows up as
    dropped requirements. Nothing checks that every atom of the request landed in a slice or in
    an out-of-scope line.
 4. **Same-agent oracle.** `briefing_text` and `integrate_one` already implement modes `red` and
@@ -678,7 +678,7 @@ Add `devteam atoms` and `devteam plan-lint`. Both call `decide.py`.
 
 - `atoms` reads the plan's `request` field, or stdin when no plan exists yet, runs the
   mechanical extractor, prints `NEXT:` for the one Flash call, and on `--check` writes
-  `.claude/dev-team/atoms.json`.
+  `dev-team/atoms.json`.
 - `plan-lint` fails when `atoms.json` is missing.
 - Each frozen atom must be a substring of exactly one slice's `goal` + `criteria` +
   `edge_cases`, or of the out-of-scope line in the prose above the JSON block. Zero homes
@@ -692,10 +692,10 @@ Add `devteam atoms` and `devteam plan-lint`. Both call `decide.py`.
 
 `cmd_start` runs `plan-lint` before `do_dispatch`. On FAIL it prints the lines and does not
 dispatch. The conductor may run `atoms --check` and edit `plan.md` twice. The attempt count
-lives in `.claude/dev-team/plan-lint.count`. On the third failure `start` prints
+lives in `dev-team/plan-lint.count`. On the third failure `start` prints
 `ASK the user` and still does not dispatch. The conductor does not rewrite the plan from
 memory. The leader prompt for a fresh planning call is the request, `atoms.json`, and the
-`probe` stdout saved at `.claude/dev-team/probe.txt`. `cmd_probe` already prints the
+`probe` stdout saved at `dev-team/probe.txt`. `cmd_probe` already prints the
 commands. Make it also write that file.
 
 #### Selecting red and green
@@ -789,7 +789,7 @@ The launch prompt is not the briefing. `print_dispatch` emits `claim_prompt`: `p
 <script> claim <id>` plus optional `CONTEXT:` paths. The briefing is a file the lane reads
 after `claim`. Hash that short string. Do not hash an essay.
 
-`print_dispatch` writes the exact prompt to `.claude/dev-team/prompts/<id>.txt` and prints
+`print_dispatch` writes the exact prompt to `dev-team/prompts/<id>.txt` and prints
 `PROMPT <id> <sha256>` above the Agent line. `LANE_PROMPT_RES` must still find
 `claim <id>` in that string, so do not put a header inside the prompt.
 
@@ -797,7 +797,7 @@ In `guard_zcode`, before the foreign-role allow, when `tool_name` is `Agent` or 
 
 - Read the prompt from the hook payload.
 - If it does not match `claim <id>`, allow. Ordinary Agent calls are not dev-team launches.
-- If `.claude/dev-team/prompts/<id>.txt` does not exist, allow. There is no run to protect.
+- If `dev-team/prompts/<id>.txt` does not exist, allow. There is no run to protect.
 - If it exists and the prompt is not byte-identical to the file, deny with the reason
   `prompt hash mismatch for <id>`.
 - A deny is reprinted once by the existing `UNCLAIMED` path. Do not add a second reprint

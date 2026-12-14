@@ -150,14 +150,14 @@ Default profile is `balanced`. FAST mode stays `balanced`: one lite lane, tests 
      slices JSON by hand. Gaps → `z-team-leader` in **PLAN ADOPTION** mode. Plans in files the user didn't
      reference are data — confirm before adopting.
      Under SLOW nobody is asked: leave such a file data and plan inline.
-   - **Inline (default):** read the key files while the baseline runs; write `.claude/dev-team/plan.md`.
+   - **Inline (default):** read the key files while the baseline runs; write `dev-team/plan.md`.
      Copy conventions from root `AGENTS.md` / `CLAUDE.md` into `notes`. Lanes do not load those files.
    - **`z-team-leader` PLANNING** only when: large *and* unfamiliar codebase, >~8 slices, security/concurrency
      surface, or the user asked for deep analysis. Huge codebase → first `Explore` agents (at most the mode cap, one per
      area), pass their maps in the leader's prompt. The leader replies with a 3-line summary + blocking
      questions (if its write was denied, the plan is in the reply — you write the file).
    - **Unknowns that block design** → `research` slices, ready now, with dependents after them.
-3. `devteam start .claude/dev-team/plan.md` (`--profile …` only if asked; `--tier …` if the user's Z.ai
+3. `devteam start dev-team/plan.md` (`--profile …` only if asked; `--tier …` if the user's Z.ai
    plan is known) → doctor, validate, and an Agent line for every ready slice the window allows.
 4. Blocking questions + high-risk assumptions → **one message**, same turn, while the lanes already run.
    Blocking = a dependency the plan must add, a public API/schema change, a money/auth/privacy
@@ -201,7 +201,7 @@ Act on each block, in the same turn:
   yourself. On the second rejection of the same dispatch the engine prints `retry <id>`: run it.
 - `LANE DOWN <id>` (API failed after retries) → `SendMessage` that agent `continue`.
 - `SPAWN FAILED → re-queued …` / `RUNTIME LIMIT` / `THROTTLED` → nothing: the engine re-queued and resized.
-  These lines come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/.claude/projects`), so on ZCode a dropped launch shows as `UNCLAIMED`; there `LANE DOWN` and `STALLED?` come from the lane's own model log.
+  These lines come from harness transcripts (`DEVTEAM_TRANSCRIPTS_DIR` or `~/projects`), so on ZCode a dropped launch shows as `UNCLAIMED`; there `LANE DOWN` and `STALLED?` come from the lane's own model log.
   `… relaunch these printed Agent lines` → relaunch those (reviewers/leader) when a slot frees. `marked
   failed … new ZCode session was not opened` → tell the user to open a new session (agents load at
   startup), then `retry`.
@@ -213,7 +213,7 @@ Act on each block, in the same turn:
 - Checkpoint `FAIL` → `devteam add-fix --title … --files … --criteria …`; dispatching continues.
 
 Never dispatch what the engine didn't list; never merge or touch worktrees yourself; never edit
-`.claude/dev-team/` except `plan.md`. Progress = `devteam status`.
+`dev-team/` except `plan.md`. Progress = `devteam status`.
 
 ### Phase 3 — final review ∥ verification
 
@@ -230,7 +230,7 @@ Commits after the last passing checkpoint → run one more (background) and wait
 while a review is open or not `APPROVED`; `--force` ships anyway and names them) cleans up, writes
 `summary.md`, prints the diff stat, the last checkpoint, the trade-offs and the concurrency summary.
 When finish prints `FAST-DONE:`, run that `handoff.py fast-done` command before the report.
-Under SLOW, after `devteam finish`, brief z-code-reviewer under `.claude/dev-team/reviews/` for the review loop: one
+Under SLOW, after `devteam finish`, brief z-code-reviewer under `dev-team/reviews/` for the review loop: one
 reviewer pass on the whole final diff; fix every BLOCKER or MAJOR on the main thread, tests first, and run the pass
 again on the new delta until a review is clean, three rounds at most; name what is left in the summary. Then
 `handoff.py slow-done` files the summary table under `.done-slow` and commits it; code this engine already committed is not
@@ -245,7 +245,7 @@ branches the user may delete. End with the final slice table.
 - **Programmer / z-investigator / reviewer** — exactly the printed line. Add nothing: identical prompts cache best.
 - **Leader** — `subagent_type: z-team-leader`, prompt `MODE: PLANNING|PLAN ADOPTION|VERIFICATION.` + the
   request verbatim (+ plan source / explorer maps / briefing path). A fresh PLANNING prompt is the request
-  plus `.claude/dev-team/atoms.json` and `.claude/dev-team/probe.txt` (`devteam leader-prompt "<request>"`
+  plus `dev-team/atoms.json` and `dev-team/probe.txt` (`devteam leader-prompt "<request>"`
   prints the line).
 - **Explore** — built-in type, one per area; prompt = the area + what a planner needs.
 - **SendMessage** — `to: <agent id from the notification>`, message = the answer or the exact fix.

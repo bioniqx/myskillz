@@ -1,6 +1,6 @@
 # z-writing-plans v9 (GLM edition) - what changed from v8
 
-**FAST hands the plan to dev-team (2026-12-03):** on the FAST chain `check` no longer asks for the slices JSON by hand. Its NEXT runs `devteam.py adopt <plan>`, which maps every task to one slice and points each lane at its own task body, then `devteam.py start .claude/dev-team/plan.md` in the same turn.
+**FAST hands the plan to dev-team (2026-12-03):** on the FAST chain `check` no longer asks for the slices JSON by hand. Its NEXT runs `devteam.py adopt <plan>`, which maps every task to one slice and points each lane at its own task body, then `devteam.py start dev-team/plan.md` in the same turn.
 
 **SLOW is fully automatic (2026-11-27):** under SLOW nobody is asked. It replaces the 2026-11-26 entry below. The R7 pointer carries the new contract: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`. R3 settles an open point in the spec from the code or one web lane (generic terms only) and writes the answer into the plan. R5 continues the chain to z-dev-team in the turn `OK assembled` prints, without a question and whatever `chain.json` says; only a design-only request stops at the plan. The last skill commits after its own review through `handoff.py slow-done`. `plan_tool.py` is unchanged: repairs 3, the wide-contract split, the atom assertion lint and the inline path refused under a slow stamp are as before.
 
@@ -130,7 +130,7 @@ are unchanged in behavior and still drive the agent lane.
 
 1. Unzip into one of:
    - `~/.zcode/skills/z-writing-plans/`
-   - `~/.claude/skills/z-writing-plans/`
+   - `~/skills/z-writing-plans/`
 2. `export ZAI_API_KEY=<key>` and
    `export ANTHROPIC_BASE_URL=https://api.z.ai/api/anthropic`
 3. `python3 <skill>/scripts/plan_tool.py doctor --ping`

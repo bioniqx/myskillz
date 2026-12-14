@@ -27,7 +27,7 @@ SD_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || SD_ROOT=""
 case "$POLL" in /*) [ "$J" -gt 1 ] && echo "warn: absolute pollution path is shared by all workers -> -j 1" >&2; J=1;; esac
 [ -z "$SD_ROOT" ] && { [ "$J" -gt 1 ] && echo "warn: not a git repo -> sequential in place" >&2; J=1; }
 REL=""; [ -n "$SD_ROOT" ] && REL=$(git rev-parse --show-prefix)   # run from the same subdir inside worktrees
-EXCL=(-not -path '*/node_modules/*' -not -path './.git/*' -not -path '*/dist/*' -not -path '*/.venv/*' -not -path '*/.claude/*')
+EXCL=(-not -path '*/node_modules/*' -not -path './.git/*' -not -path '*/dist/*' -not -path '*/.venv/*' -not -path '*/*')
 while IFS= read -r d; do [ -n "$d" ] && EXCL+=(-not -path "*/${d%/}/*"); done <<LINKS
 $SD_LINKS
 LINKS

@@ -176,7 +176,7 @@ class InstallOpencodeTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.target("z-brainstorming", "SKILL.md")))
 
     def test_claude_skills_clash_warns_and_stays_untouched(self):
-        # OpenCode scans ~/.claude/skills as a global root too, so a same-named folder there
+        # OpenCode scans ~/skills as a global root too, so a same-named folder there
         # clashes with the install; the script warns and leaves the foreign tree alone.
         clash = os.path.join(self.home, ".claude", "skills", "z-brainstorming")
         os.makedirs(clash)
@@ -227,6 +227,68 @@ class InstallOpencodeTests(unittest.TestCase):
         r = self.run_install(with_home=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("HOME", r.stderr)
+        self.assertEqual(os.listdir(self.home), [])
+
+    def agents_target(self, name):
+        return os.path.join(self.home, ".config", "opencode", "agents", name)
+
+    def commands_target(self, name):
+        return os.path.join(self.home, ".config", "opencode", "commands", name)
+
+    def frontmatter(self, path):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertTrue(text.startswith("---\n"), path)
+        return text.split("\n---\n", 1)[0][4:], text
+
+    def test_agents_are_written_as_v2_subagents(self):
+        # A new agent defaults to primary, so every lane must carry mode: subagent,
+        # and the ZCode-only keys must be gone: a v2 file that still holds them is
+        # read as v2 and the leftovers are ignored with a log warning.
+        self.assertEqual(self.run_install().returncode, 0)
+        fm, text = self.frontmatter(self.agents_target("z-explorer.md"))
+        self.assertIn("mode: subagent", fm)
+        self.assertIn("steps: 5", fm)          # maxTurns: 5 in the source
+        self.assertIn('color: "#3b82f6"', fm)  # color: blue, as six-digit hex
+        self.assertIn("- action: edit", fm)    # disallowedTools: Write
+        self.assertIn("- action: shell", fm)   # disallowedTools: Bash
+        for gone in ("thoughtLevel", "maxTurns", "injectAgentsMd", "disallowedTools", "model:"):
+            self.assertNotIn(gone, fm, gone)
+        self.assertIn("Read-only exploration for one slice", text)
+
+    def test_commands_fill_skill_dir_and_keep_arguments(self):
+        self.assertEqual(self.run_install().returncode, 0)
+        fm, text = self.frontmatter(self.commands_target("z-devteam.md"))
+        self.assertIn("description:", fm)
+        self.assertIn("$ARGUMENTS", text)
+        self.assertNotIn("{{SKILL_DIR}}", text)
+        self.assertIn(self.target("z-dev-team"), text)
+
+    def test_manifest_prunes_an_agent_that_left_the_repo(self):
+        # Only what the installer wrote is ever removed: an entry it did not write
+        # stays, even inside the same directory.
+        self.assertEqual(self.run_install().returncode, 0)
+        retired = self.agents_target("z-retired.md")
+        with open(retired, "w", encoding="utf-8") as fh:
+            fh.write("---\ndescription: old\nmode: subagent\n---\n")
+        mine = self.agents_target("my-own-agent.md")
+        with open(mine, "w", encoding="utf-8") as fh:
+            fh.write("---\ndescription: mine\nmode: subagent\n---\n")
+        manifest = os.path.join(self.home, ".config", "opencode", "z-skills-manifest.txt")
+        with open(manifest, "a", encoding="utf-8") as fh:
+            fh.write("agents/z-retired.md\n")
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(os.path.exists(retired))
+        self.assertTrue(os.path.exists(mine))
+        with open(manifest, encoding="utf-8") as fh:
+            self.assertNotIn("agents/z-retired.md", fh.read())
+
+    def test_dry_run_lists_the_agent_and_command_writes(self):
+        r = self.run_install("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[dry-run] agent z-explorer.md -> " + self.agents_target("z-explorer.md"), r.stdout)
+        self.assertIn("[dry-run] command z-devteam.md -> " + self.commands_target("z-devteam.md"), r.stdout)
         self.assertEqual(os.listdir(self.home), [])
 
 

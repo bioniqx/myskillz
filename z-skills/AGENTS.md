@@ -25,9 +25,15 @@ working - never hardcode one provider or one harness.
   protocol the target models must follow - read before changing skill-body rules), `plans/`, `specs/`.
 - Installers: `install-zcode.sh` (skills + agents + commands into `~/.zcode`, tracked by a manifest),
   `install-dsh.sh` (skills into the dsh home; dsh discovers only a root `SKILL.md` and requires
-  a kebab-case `name` plus a non-empty `description`), `install-opencode.sh` (skills into
-  `~/.config/opencode/skills`; OpenCode v2 treats each top-level folder with a root `SKILL.md` as
-  one skill whose ID is the folder name, and also scans `~/.claude/skills` and `~/.agents/skills`),
+  a kebab-case `name` plus a non-empty `description`), `install-opencode.sh` (skills + agents +
+  commands into `~/.config/opencode`, tracked by a manifest; OpenCode v2 treats each top-level
+  folder with a root `SKILL.md` as one skill whose ID is the folder name, also scans
+  `~/skills` and `~/.agents/skills` at lower precedence, and takes agents from
+  `agents/<name>.md` - where `mode` defaults to primary, so the installer writes `mode: subagent`
+  and maps `maxTurns` to `steps`, `disallowedTools` to `permissions` denies, dropping
+  `thoughtLevel`/`injectAgentsMd`, which v2 has no per-agent equivalent for - and commands from
+  `commands/<name>.md`, where `{{SKILL_DIR}}` is filled in because v2 expands only
+  `$ARGUMENTS`/`$1..` and `!`shell``),
   and `install-hermes.sh` (skills into `<hermes-home>/skills`, with the home resolved the way a bare
   `hermes` does: `--home`, else `$HERMES_HOME`, else the sticky `active_profile`, else `~/.hermes`;
   Hermes scans the root recursively, so nested SKILL.md files load as standalone skills, refuses a
