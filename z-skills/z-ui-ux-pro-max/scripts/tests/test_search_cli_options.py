@@ -12,7 +12,7 @@ Note: `--design-system --stack ...` intentionally remains valid (exits 0
 with a stderr note, tested by test_design_system_stack.py).
 
 Run with:
-    python3 -m unittest discover -s src/ui-ux-pro-max/scripts/tests -v
+    python3 -m unittest discover -s src/z-ui-ux-pro-max/scripts/tests -v
 """
 
 import subprocess

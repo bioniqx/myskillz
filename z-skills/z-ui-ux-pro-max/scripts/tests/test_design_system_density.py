@@ -5,7 +5,7 @@ Regression tests for density dial and internal/dashboard app-shell coherence
 in design_system.py (issue #613).
 
 Run with:
-    python3 -m unittest discover -s src/ui-ux-pro-max/scripts/tests -p "test_design_system_density.py" -v
+    python3 -m unittest discover -s src/z-ui-ux-pro-max/scripts/tests -p "test_design_system_density.py" -v
 """
 
 import sys

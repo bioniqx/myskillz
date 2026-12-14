@@ -68,13 +68,13 @@ class TestMapGuidance(unittest.TestCase):
 
     def test_quick_references_include_the_map_rules(self):
         repo = next((parent for parent in SCRIPTS.parents
-                     if (parent / "src/ui-ux-pro-max/templates/base").is_dir()), None)
+                     if (parent / "src/z-ui-ux-pro-max/templates/base").is_dir()), None)
         if not repo:
             self.skipTest("Repository quick references are not installed with scripts")
         for relative in (
-            Path("src/ui-ux-pro-max/templates/base/quick-reference.md"),
+            Path("src/z-ui-ux-pro-max/templates/base/quick-reference.md"),
             Path("cli/assets/templates/base/quick-reference.md"),
-            Path(".claude", "skills", "ui-ux-pro-max", "references", "quick-reference.md"),
+            Path(".claude", "skills", "z-ui-ux-pro-max", "references", "quick-reference.md"),
         ):
             with self.subTest(path=relative):
                 text = (repo / relative).read_text(encoding="utf-8")

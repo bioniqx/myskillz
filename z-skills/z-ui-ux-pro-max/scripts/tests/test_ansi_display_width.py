@@ -8,7 +8,7 @@ terminal display columns, producing 13 columns for double-width CJK characters
 and misaligned ASCII box borders for multilingual titles or combining marks.
 
 Run with:
-    python3 -m unittest discover -s src/ui-ux-pro-max/scripts/tests -v
+    python3 -m unittest discover -s src/z-ui-ux-pro-max/scripts/tests -v
 """
 
 import sys

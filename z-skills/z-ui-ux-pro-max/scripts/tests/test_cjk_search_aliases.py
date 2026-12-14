@@ -8,7 +8,7 @@ even without whitespace word boundaries around CJK terms, while preserving
 ASCII token boundaries and abstaining on unrelated CJK queries.
 
 Run with:
-    python3 -m unittest discover -s src/ui-ux-pro-max/scripts/tests -v
+    python3 -m unittest discover -s src/z-ui-ux-pro-max/scripts/tests -v
 """
 
 import sys

@@ -5,7 +5,7 @@ Regression tests for Traditional Chinese search aliases and Chinese-script
 aware typography / preview locale.
 
 Run with:
-    python3 -m unittest discover -s src/ui-ux-pro-max/scripts/tests -v
+    python3 -m unittest discover -s src/z-ui-ux-pro-max/scripts/tests -v
 """
 
 import sys

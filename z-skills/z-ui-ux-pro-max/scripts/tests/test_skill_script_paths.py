@@ -30,7 +30,7 @@ SKILL_TREES = ("cli/assets/skills", ".claude/skills")
 # The only file that may use the plugin-root form: hand-authored for the plugin install
 # and not shipped by the CLI (sync-assets.mjs mirrors data/ and scripts/, never SKILL.md).
 # (Built from segments: the path contract in check-asset-sync.yml scans this file too.)
-PLUGIN_ONLY_FILE = Path(".claude") / "skills" / "ui-ux-pro-max" / "SKILL.md"
+PLUGIN_ONLY_FILE = Path(".claude") / "skills" / "z-ui-ux-pro-max" / "SKILL.md"
 INVOCATION = re.compile(r'(?<![\w/.-])(?:python3?|node|bash)\s+"?([^\s"`\']+\.(?:py|cjs|js|mjs|sh))')
 PLUGIN_ROOT = "${CLAUDE_PLUGIN_ROOT}/"
 
