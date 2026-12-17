@@ -1,3 +1,41 @@
+# 10.20 (from 10.19) — 2026-12-17: any z-* skill, several at once
+
+z-brainstorming reached 13 sibling skills, one at a time, through a
+sequential hand-off capped at three. A task that needed what several other
+skills know (a style, a component set, an accessibility checklist) loaded
+them one by one on the main thread, where three skill bodies fight over one
+context, or went without.
+
+- `scripts/skills.py pick` ranks every `z-*` skill installed next to
+  z-brainstorming against the request: IDF-weighted token overlap over the
+  skill's own name, `when_to_use` and `description`, Vietnamese diacritics
+  folded, function words dropped on the request side, a compound name reached
+  from its split parts (`neo brutalism`), a `$z-<name>` mention first.
+  `call --to a,b,c` validates the names (a mistyped one gets `NEAR:` by
+  token, then by prefix), prints one block per skill, at most the lane cap
+  per wave, and a NEXT line for the pace it was given; with no request on
+  stdin it says the pace is unknown instead of guessing. The hand-off line
+  quotes its `--why` value, so it copies as one argument.
+- Two kinds. A `lens` skill (rules to apply) runs in a `z-skill-lane`: a
+  read-only agent that reads that one `SKILL.md` and returns cited rules;
+  one Agent call per skill, all in ONE message. An `engine` skill (one of
+  the 13 in `handoff.SKILLS`) never runs in a lane: `call` prints the
+  `handoff.py call` line, and the 3-skill chain cap stands.
+- A skill with `disable-model-invocation: true` prints `invoke=user` and
+  runs only when the request itself names it.
+- Under PACE fast the same blocks are `context` paths of the plan slice;
+  under PACE direct or short they are one batch of Reads.
+- A lane brief goes through `check.py cites --root <skills root>` before a
+  rule enters a draft. The agent keeps one rule per line: two cites on one
+  line come back `NOQUOTE`, unchecked.
+- SKILL.md: the description and `when_to_use` name the new path, and R1,
+  R9, R11, the ZCode lane rule and Red flags point at `skill-lanes.md`,
+  which holds the protocol. The guard "subagents never invoke skills" is
+  now "subagents never run `handoff.py`; a skill lane reads only the one
+  skill its prompt names".
+
+`_shared/handoff.py` and z-dev-team: unchanged.
+
 # 10.19 (from 10.18) — 2026-12-11: done means the real check passed, in every mode
 
 FAST could end a coding task on a sentence. `fast-done` checked the two note

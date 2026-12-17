@@ -14,7 +14,8 @@ sibling. Never load it unconditionally.
   cycle.
 - Never pick a sibling from memory - run `handoff.py` and follow its
   `NEXT:` line.
-- Subagents never invoke skills; only the main thread runs `handoff.py`.
+- Subagents never run `handoff.py`; only a skill lane reads a skill, and
+  only the one its prompt names (`skill-lanes.md`).
 - A mixed request hands off the first step only; routing is not
   implementation, so R0 still stands.
 
