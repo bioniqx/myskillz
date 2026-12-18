@@ -288,11 +288,11 @@ def _pick(args, request):
               % (row["name"], row["score"], row["kind"],
                  "user" if row["user_only"] else "model", row["why"]))
     if rows:
-        nxt = ("pick is a shortlist, not a verdict: keep the candidates whose why matches "
-               "what the request needs, then run python3 %s call --to <name,name>%s "
-               "[--why TEXT] on this same request; one call takes several skills. "
-               "invoke=user marks a skill the model may not load unless the request names it."
-               % (SKILLS_PY, at_root))
+        nxt = ("pick is a shortlist, not a verdict: keep up to three candidates whose why "
+               "matches different parts of the request, then run python3 %s call --to "
+               "<name,name>%s [--why TEXT] on this same request; one call takes several "
+               "skills. invoke=user marks a skill the model may not load unless the "
+               "request names it." % (SKILLS_PY, at_root))
     else:
         print("CANDIDATE none")
         nxt = ("no sibling skill scored above zero: brainstorm without a lens, or call a "
@@ -304,14 +304,25 @@ def _pick(args, request):
 
 
 def _split_names(text):
-    """The --to list: split on commas and whitespace; $, @ and backticks stripped;
+    """The --to list: split on commas and whitespace; $, @, / and backticks stripped;
     lowercased; duplicates dropped; order kept."""
     names = []
     for part in re.split(r"[,\s]+", text or ""):
-        name = part.strip("$@`").lower()
+        name = part.strip("$@`/").lower()
         if name and name not in names:
             names.append(name)
     return names
+
+
+def _resolve_name(name, entries):
+    """The catalog name for a listed name: exact, or with the z- prefix added
+    (animate -> z-animate). A miss keeps the name as given for the FAIL line."""
+    if name == SELF or name in entries:
+        return name
+    prefixed = "z-" + name
+    if prefixed == SELF or prefixed in entries:
+        return prefixed
+    return name
 
 
 def _lens_block(entry):
@@ -326,8 +337,8 @@ def _lens_block(entry):
         "ROOT %s" % root,
         "KIND lens",
         "PROMPT:",
-        "Skill: %s. Skill file: %s. Cite it as %s/SKILL.md:<line>, relative to %s."
-        % (name, path, name, root),
+        "Skill: %s. Skill file: %s. Cite it as %s/<file>:<line> (SKILL.md or a "
+        "reference file it names), relative to %s." % (name, path, name, root),
         "Task: [ONE LINE]. Root: [ROOT]. Today: [DATE].",
         "Slice: [SLICE]. Siblings cover (stay out): [SIBLINGS].",
         "Deadline: [the stall on the LANES line; at it, stop and return the partial "
@@ -386,7 +397,12 @@ def _call(args, request, names):
     entries = dict((entry["name"], entry) for entry in catalog(args.root))
     folded = handoff.fold_ascii(request or "")
     lanes, engines, skipped, failed = [], 0, 0, 0
-    for name in names:
+    seen = set()
+    for raw in names:
+        name = _resolve_name(raw, entries)
+        if name in seen:
+            continue
+        seen.add(name)
         entry = entries.get(name)
         if name == SELF:
             skipped += 1
@@ -395,8 +411,9 @@ def _call(args, request, names):
             failed += 1
             near = [row["name"] for row in rank(name, list(entries.values()), 3)]
             if not near and len(name) >= NEAR_PREFIX:
+                probe = name if name.startswith("z-") else "z-" + name
                 near = [other for other in sorted(entries)
-                        if other.startswith(name[:NEAR_PREFIX])][:3]
+                        if other.startswith(probe[:NEAR_PREFIX])][:3]
             print("FAIL %s: not a z-* skill under %s" % (name, ", ".join(roots)))
             print("NEAR: %s" % (" ".join(near) or "none"))
         elif entry["user_only"] and not _mentioned(folded, name):

@@ -1,8 +1,9 @@
 # Skill lanes - any z-* skill, several at once
 
-z-brainstorming reaches every `z-*` skill installed next to it, not only the
-13 hand-off siblings in `siblings.md`. `scripts/skills.py` is the binding
-copy for choosing and calling them: run it, never pick a skill from memory.
+z-brainstorming reaches every `z-*` skill installed next to it: the 13
+hand-off siblings in `siblings.md` and every style, framework, motion and
+guideline skill in the same folder. `scripts/skills.py` is the binding copy
+for choosing and calling them: run it, never pick a skill from memory.
 
 Load gate (R9): read this file when the request names another skill, or the
 task touches a domain a sibling owns (a style, a framework, a platform). A
@@ -10,7 +11,7 @@ plain hand-off needs no skill lane: that is `siblings.md`.
 
 ## Contents
 
-What a call is - Commands - Choose - Run the calls - Merge - Example
+What a call is - Commands - Choose - Combine - Run the calls - Merge - Example
 
 ## What a call is
 
@@ -60,13 +61,42 @@ it. `--root DIR` points at another skills folder.
 1. Call skills only where their rules change the design or the build: the
    user named one, the path is Architectural and a sibling owns part of it,
    or the request names a style or framework that has a skill.
-2. Take them from `CANDIDATE`, or name any skill the catalog printed. One
-   that is not there fails in `call` with `NEAR:` suggestions.
+2. Take them from `CANDIDATE`, or name any skill the catalog printed. `call`
+   takes `z-name`, the short `name`, or `/z-name`/`$z-name` and resolves it
+   to the catalog name. One that is not there fails with `NEAR:` suggestions.
 3. One skill per distinct question. Two skills on one question are a second
    copy of one lane (R8). Default 1-3 skills; the rest wait for the next
    wave.
 4. An `engine` skill is not a lane. When the next step is its job, that is
    the R1 hand-off (`siblings.md`), not `call`.
+
+## Combine
+
+Several skills can answer one request, each on its own question. Run `pick`
+once on the request, keep 1-3 candidates whose `why` matches a different
+part of it, then `call --to a,b,c` once with the same request on stdin.
+Never put two skills on the same question (R8), and never load several
+skill bodies on the main thread: each LENS block gets its own lane, context
+path or Read (Run the calls).
+
+The folder's UI and motion family layers like this:
+
+- Discovery: `z-ui-research`, `z-prototype`, `z-ask-emil` (the router).
+- Build: `z-animate`, `z-choreograph`, `z-gestures`, `z-animate-expo`,
+  `z-ask-sonner`, `z-pick-ui-library`, `z-mobile-native`; GSAP:
+  `z-gsap-core`, `z-gsap-timeline`, `z-gsap-scrolltrigger`, `z-gsap-plugins`,
+  `z-gsap-utils`, `z-gsap-react`, `z-gsap-frameworks`, `z-gsap-performance`.
+- Review and repair: `z-review-animations`, `z-improve-animations`,
+  `z-find-animation-opportunities`, `z-remove-animations`,
+  `z-animation-performance`, `z-interrupt-ui`, `z-fix-layout-shift`,
+  `z-break-ui`.
+- References and standalone: `z-emil-design-eng`, `z-apple-design`,
+  `z-animation-vocabulary`, `z-write-swift`.
+
+`z-ask-emil`, `z-learn-taste`, `z-pick-ui-library`, `z-prototype` and
+`z-review-animations` are `invoke=user`: `call` runs one only when the
+request itself names it (`$z-review-animations`). An engine skill is a
+hand-off, not a lens: run it before or after the lens set, not as a lane.
 
 ## Run the calls
 
@@ -99,8 +129,8 @@ EOF
 
 A `BAD` or `DROP` line is dropped or re-read. A line with two cites comes
 back `NOQUOTE`, unchecked, so the agent file keeps one rule per line. A rule
-that changes the design is cited in the spec as
-`<skill>/SKILL.md:<line>`, and Assumptions gains one line
+that changes the design is cited in the spec as `<skill>/<file>:<line>`
+(SKILL.md or a reference file it names), and Assumptions gains one line
 `applied skill: <name>`. A `CONFLICTS` line between two skills is settled by
 one direct Read of both cited lines: the user's request wins, then the more
 specific skill. `UNKNOWN` lines become assumptions (R6).
@@ -119,3 +149,12 @@ neo-brutalism, dung shadcn."
    rules, and the component set. The third launches when a slot frees.
 4. `check.py cites --root ~/.zcode/skills` on the returned FINDINGS; the
    design cites the rules it kept.
+
+Combine example: "xay command menu co animation bang GSAP trong React".
+
+1. `pick` ranks `z-gsap-react`, `z-animate`, `z-choreograph`, `z-gsap-core`.
+2. Keep three on different questions: `z-gsap-react` (framework wiring),
+   `z-animate` (one motion decision), `z-choreograph` (the list entrance).
+3. `call --to z-gsap-react,z-animate,z-choreograph` prints three LENS
+   blocks in the cap's waves; under PACE fast one plan slice lists all
+   three `PATH`s in its `context`.

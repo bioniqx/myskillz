@@ -1,3 +1,30 @@
+# 10.21 (from 10.20) — 2026-12-19: every skill in the folder is callable
+
+The 31 UI, motion and GSAP skills that sat beside z-brainstorming without
+the prefix were invisible to `scripts/skills.py`, which catalogs only `z-*`
+folders. All 31 are renamed to `z-<name>` (frontmatter `name` and
+cross-skill references follow), so the catalog now covers every skill in
+the folder beside the 13 hand-off engines.
+
+- `scripts/skills.py call --to` resolves a short name, `/z-name` or
+  `$z-name` to the catalog name, deduplicates after resolving, and suggests
+  prefixed near names for a mistyped short name.
+- A lens block now cites `<skill>/<file>:<line>` (SKILL.md or a reference
+  file the skill names), matching `check.py cites` and the new skills whose
+  rules live in `RECIPES.md`/`STANDARDS.md`; `agents/z-skill-lane.md`
+  carries the same wording.
+- `skill-lanes.md` gains Combine: run `pick` once, keep 1-3 candidates that
+  answer distinct questions, call them in one `call --to`; lists the UI and
+  motion families and a worked combination example.
+- SKILL.md R1 and R11 run `skills.py pick` before `call --to`; the
+  description and `when_to_use` say any z-* skill in the folder can be
+  called and combined. `pick`'s NEXT line asks for up to three candidates
+  on different parts of the request.
+- New tests cover short, slash, dollar and duplicate name resolution in
+  `_shared/tests/test_brainstorm_skills.py`.
+
+`_shared/handoff.py` and z-dev-team: unchanged.
+
 # 10.20 (from 10.19) — 2026-12-17: any z-* skill, several at once
 
 z-brainstorming reached 13 sibling skills, one at a time, through a

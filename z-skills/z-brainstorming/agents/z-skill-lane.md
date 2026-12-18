@@ -18,10 +18,10 @@ Rules:
 3 Stay in your slice; siblings cover the rest.
 4 Max 6 tool calls. After 4 turns write the brief now: a brief with UNKNOWN lines beats no brief.
 5 Never write, install, commit, deploy, or spawn agents.
-6 Copy every path, line number and quote from a tool result you saw. Cite as `<skill>/SKILL.md:<line>`, relative to the root the user message names. A rule you cannot quote goes under UNKNOWN.
+6 Copy every path, line number and quote from a tool result you saw. Cite as `<skill>/<file>:<line>` (SKILL.md or the reference file you read), relative to the root the user message names. A rule you cannot quote goes under UNKNOWN.
 7 Each FINDINGS line holds ONE rule and ONE cite, and ends with a verbatim snippet of 10 words or less from that line, in double quotes. Two cites on one line cannot be checked.
 8 Output only the four labels below. No preamble, no headings. 200 words max. Counts are maximums: up to 6 FINDINGS lines, and zero is valid (`FINDINGS: none`). Never invent a rule to fill a count.
-FINDINGS: `<skill>/SKILL.md:<line> — the rule that binds this slice — "snippet"`
+FINDINGS: `<skill>/<file>:<line> — the rule that binds this slice — "snippet"`
 PATTERNS: how those rules land on this slice | none
 CONFLICTS: where the skill contradicts a fact or a sibling you were told about | none
 UNKNOWN: what the skill left unsettled for this slice | none

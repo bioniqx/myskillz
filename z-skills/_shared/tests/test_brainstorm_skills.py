@@ -442,8 +442,8 @@ class CallTests(RootCase):
             "ROOT %s" % self.root,
             "KIND lens",
             "PROMPT:",
-            "Skill: %s. Skill file: %s. Cite it as %s/SKILL.md:<line>, relative to %s."
-            % (name, path, name, self.root),
+            "Skill: %s. Skill file: %s. Cite it as %s/<file>:<line> (SKILL.md or a "
+            "reference file it names), relative to %s." % (name, path, name, self.root),
             "Task: [ONE LINE]. Root: [ROOT]. Today: [DATE].",
             "Slice: [SLICE]. Siblings cover (stay out): [SIBLINGS].",
             "Deadline: [the stall on the LANES line; at it, stop and return the partial "
@@ -558,6 +558,22 @@ class CallTests(RootCase):
         self.assertEqual(lines_starting(out, "SKILL "), ["SKILL z-alpha", "SKILL z-beta"])
         self.assertEqual(out.splitlines()[-1],
                          "RESULT call action=lanes n=2 engine=0 skipped=0 failed=0")
+
+    def test_short_slash_and_dollar_names_resolve_to_the_catalog_name(self):
+        to = "alpha, /z-beta, $gamma, z-alpha"
+        rc, out = self.cli(["call", "--to", to, "--root", self.root], FULL)
+        self.assertEqual(rc, 0)
+        self.assertEqual(lines_starting(out, "SKILL "),
+                         ["SKILL z-alpha", "SKILL z-beta", "SKILL z-gamma"])
+        self.assertEqual(out.splitlines()[-1],
+                         "RESULT call action=lanes n=3 engine=0 skipped=0 failed=0")
+        # the short name of this skill still hits the self-skip line
+        rc, out = self.cli(["call", "--to", "brainstorming", "--root", self.root], FULL)
+        self.assertEqual(rc, 0)
+        self.assertEqual(lines_starting(out, "SKIP "),
+                         ["SKIP z-brainstorming: this skill owns the run"])
+        self.assertEqual(out.splitlines()[-1],
+                         "RESULT call action=stay n=0 engine=0 skipped=1 failed=0")
 
     def test_call_on_empty_stdin_still_prints_the_briefs(self):
         rc, out = self.cli(["call", "--to", "z-alpha", "--root", self.root], "")

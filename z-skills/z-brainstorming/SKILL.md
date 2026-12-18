@@ -1,7 +1,7 @@
 ---
 name: z-brainstorming
-description: "Use this before ANY creative work, or when the user says FAST or SLOW (che do FAST, che do chat luong). Creating features, building components, adding functionality, choosing a library or architecture, or modifying behavior. Turns intent into an approved design, or in FAST into one slice plan and a z-dev-team run that codes until done without another question. Preloaded repo context, up to 3 parallel lanes (default 2) across the codebase AND the live web (current docs, releases, best practices), cited evidence, one approval gate before implementation unless FAST or SLOW is on. Routes misrouted requests to the matching z-* sibling skill, borrows sibling agents as lanes, and calls several z-* skills at once. Tuned for the session model, whatever its tier - flash, pro, or Claude. Do NOT use when the design or plan is already settled or the user asks for direct implementation - go straight to z-writing-plans (approved design in hand) or z-dev-team (plan in hand); a trivial one-touch edit needs no design at all."
-when_to_use: "Use for: 'build/add/implement X', 'how should we design or architect X', picking the best current approach, library, framework, or service for something we will build, new projects or subsystems, refactors that change interfaces, 'can we / is it possible' feasibility spikes, and FAST / SLOW / che do FAST / che do chat luong / design and build straight through, and a design that must apply other z-* skills (style, framework or guideline skills, several at once). Not for: writing a plan from an approved design (z-writing-plans), implementing a settled plan (z-dev-team), or trivial edits with no design choice."
+description: "Use this before ANY creative work, or when the user says FAST or SLOW (che do FAST, che do chat luong). Creating features, building components, adding functionality, choosing a library or architecture, or modifying behavior. Turns intent into an approved design, or in FAST into one slice plan and a z-dev-team run that codes until done without another question. Preloaded repo context, up to 3 parallel lanes (default 2) across the codebase AND live web (current docs, releases, best practices), cited evidence, one approval gate before implementation unless FAST or SLOW is on. Routes misrouted requests to the matching z-* sibling, borrows sibling agents as lanes, and calls any z-* skill in the folder, combining several when a task spans domains. Tuned for the session model, any tier. Do NOT use when the design or plan is settled or the user asks for direct implementation - go straight to z-writing-plans (approved design in hand) or z-dev-team (plan in hand); a trivial one-touch edit needs no design at all."
+when_to_use: "Use for: 'build/add/implement X', 'how should we design or architect X', picking the best current approach, library, framework, or service for something we will build, new projects or subsystems, refactors that change interfaces, 'can we / is it possible' feasibility spikes, and FAST / SLOW / che do FAST / che do chat luong / design and build straight through, and a design that must apply other z-* skills (style, motion, framework or guideline skills, combined several at once). Not for: writing a plan from an approved design (z-writing-plans), implementing a settled plan (z-dev-team), or trivial edits with no design choice."
 allowed-tools:
   - Bash(sh *context.sh*)
   - Bash(sh *start-server.sh*)
@@ -138,8 +138,8 @@ from the `EXITS` line, and only when the user wants that next job.
 When a later step is a job this skill does not do, run
 `handoff.py call --self z-brainstorming --to <skill>` and follow `NEXT:`.
 When the task needs what other skills know, run
-`python3 <skill_dir>/scripts/skills.py call --to <a,b,c>` with the request
-on stdin: any `z-*` skill, several at once (`skill-lanes.md`).
+`python3 <skill_dir>/scripts/skills.py pick` then `call --to <a,b,c>` with
+the request on stdin: any `z-*` skill, several combined (`skill-lanes.md`).
 
 Hand-off guards: routing is not implementation, so R0 stands. At most 3
 skills; the script enforces the cap and a cycle. Subagents never run
@@ -385,12 +385,12 @@ Any other sibling agent: run
 `handoff.py agents` lists both kinds. Do not reconstruct the list from memory.
 Sibling agent not installed → `z-explorer`, or the main thread runs the one command.
 
-**Skill lanes** — any `z-*` skill, several at once. Run
-`python3 <skill_dir>/scripts/skills.py call --to <a,b,c>` with the request
-on stdin: one block per skill, a lane brief per `lens` skill, the hand-off
-line per `engine` skill. Under SLOW or PACE full one `Agent` call per
-brief, all in ONE message; the other paces are rows in `skill-lanes.md`.
-Protocol: `skill-lanes.md`.
+**Skill lanes** — any `z-*` skill, several combined. Run
+`python3 <skill_dir>/scripts/skills.py pick`, keep 1-3 candidates on
+distinct questions, then `call --to <a,b,c>` with the request on stdin:
+one block per skill, a lane brief per `lens` skill, the hand-off line per
+`engine` skill. Under SLOW or PACE full one `Agent` call per brief, all in
+ONE message; the other paces are rows in `skill-lanes.md`. Protocol there.
 
 **Merge:** scratch-list the `path:line` facts and cited claims, after
 `check.py` has run on them (R14). Conflicts → one direct check next round. Every UNKNOWN or UNVERIFIED
