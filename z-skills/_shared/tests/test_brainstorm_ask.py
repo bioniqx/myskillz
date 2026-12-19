@@ -1,4 +1,5 @@
 """A silent brainstorming ask picks the scored option and opens the chain."""
+import hashlib
 import io
 import json
 import os
@@ -409,24 +410,35 @@ class ChainCommandTests(unittest.TestCase):
 
 
 class EngineChainTests(unittest.TestCase):
-    """chain without --pick: the engine names the pick, which is all SLOW needs."""
-
-    CLEAR = ({"id": "A", "atoms_hit": ["must ship"], "fact_ids": ["F-1"], "assumptions": []},
-             {"id": "B", "atoms_hit": [], "fact_ids": [], "assumptions": []})
+    """chain without --pick: the z-arena champion is the SLOW pick."""
 
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="chain-engine-")
         self.ledger = os.path.join(self.dir, "ledger.json")
         self.options = os.path.join(self.dir, "options.json")
         self.chain = os.path.join(self.dir, "chain.json")
+        self.arena = os.path.join(self.dir, "arena-result.json")
+        self.solution = os.path.join(self.dir, "champion.md")
         json.dump({"facts": [{"id": "F-1", "status": "OK", "text": "pool"}],
                    "atoms": ["must ship"]}, open(self.ledger, "w"))
 
-    def _chain(self, options, breaks, stamp=""):
-        json.dump(options, open(self.options, "w"))
-        json.dump({"breaks": breaks}, open(os.path.join(self.dir, "breaks.json"), "w"))
+    def _cert(self, champion="a003", text="## Decision\nmust ship the pool.\n",
+              agents=4, rounds=2, missing=None, validated=True):
+        with open(self.solution, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        with open(self.solution, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        json.dump({
+            "source": "z-arena", "validated": validated, "champion": champion,
+            "solution": self.solution, "sha256": digest, "agents": agents,
+            "rounds": rounds, "matches_won": 1, "survived": [],
+            "atoms_checked": 1, "atoms_missing": list(missing or []),
+        }, open(self.arena, "w"))
+        return digest
+
+    def _chain(self, stamp=""):
         ns = type("N", (), {"pick": "", "ledger": self.ledger, "options": self.options,
-                            "chain": self.chain,
+                            "arena": self.arena, "chain": self.chain,
                             "mode": os.path.join(self.dir, "mode.json")})()
         buf = io.StringIO()
         old = sys.stdout
@@ -438,50 +450,54 @@ class EngineChainTests(unittest.TestCase):
             sys.stdout = old
         return rc, buf.getvalue()
 
-    def test_a_clear_leader_is_chained_and_approved(self):
-        rc, out = self._chain(list(self.CLEAR), [attacked("A"), attacked("B")])
+    def test_a_valid_arena_certificate_is_chained_and_approved(self):
+        self._cert(champion="a003")
+        rc, out = self._chain(stamp="slow")
         self.assertEqual(rc, 0, out)
-        self.assertIn("DECISION pick=A auto=1", out)
+        self.assertIn("DECISION pick=a003 arena=1", out)
         self.assertIn("RESULT approve yes", out)
         # The design-only stop comes before the order to chain (review, 2026-11-27).
         self.assertLess(out.index("A Spike or a design-only request stops"),
                         out.index("handoff.py next"))
         self.assertIn("Only when the request asks to build", out)
         chain = json.load(open(self.chain))
-        self.assertEqual((chain["pick"], chain["source"]), ("A", "auto"))
+        self.assertEqual((chain["pick"], chain["source"], chain["mode"]),
+                         ("a003", "arena", "slow"))
+        self.assertIs(chain.get("arena"), True)
         self.assertTrue(chain["continue"])
-        self.assertNotIn("mode", chain)
 
-    def test_a_narrow_margin_chains_its_leader_and_the_slow_stamp(self):
-        options = [
-            {"id": "A", "atoms_hit": ["must ship"], "fact_ids": ["F-1"], "assumptions": []},
-            {"id": "B", "atoms_hit": ["must ship"], "fact_ids": [], "assumptions": []},
-        ]
-        rc, out = self._chain(options, [attacked("A"), attacked("B")], stamp="slow")
-        self.assertEqual(rc, 0, out)
-        chain = json.load(open(self.chain))
-        self.assertEqual((chain["pick"], chain["mode"], chain["source"]),
-                         ("A", "slow", "auto"))
-        self.assertIn("RESULT approve yes", out)
-
-    def test_an_unattacked_leader_is_refused_with_its_repair(self):
-        rc, out = self._chain(list(self.CLEAR), [attacked("B")])
+    def test_a_missing_arena_certificate_is_refused(self):
+        rc, out = self._chain(stamp="slow")
         self.assertEqual(rc, 2, out)
-        self.assertIn("DECISION ask=unattacked", out)
-        self.assertIn("the score leader A has no reproduced break", out)
-        self.assertIn("run one breaker on it", out)
+        self.assertIn("DECISION arena=missing", out)
+        self.assertIn("must be checked by z-arena first", out)
         self.assertIn("Do not ask the user.", out)
         self.assertNotIn("RESULT approve yes", out)
         self.assertFalse(os.path.exists(self.chain))
 
-    def test_a_stop_is_refused_with_its_repair(self):
-        broken = {"kind": "COUNTEREXAMPLE", "reproduced": True}
-        rc, out = self._chain(list(self.CLEAR),
-                              [dict(broken, option="A"), dict(broken, option="B")])
+    def test_a_tampered_champion_solution_is_refused(self):
+        self._cert(champion="a003")
+        with open(self.solution, "a", encoding="utf-8") as fh:
+            fh.write("\nedited after the arena\n")
+        rc, out = self._chain(stamp="slow")
         self.assertEqual(rc, 2, out)
-        self.assertIn("DECISION stop", out)
-        self.assertIn("rewrite the options once", out)
-        self.assertIn("Do not ask the user.", out)
+        self.assertIn("DECISION arena=invalid", out)
+        self.assertIn("changed after the arena result", out)
+        self.assertFalse(os.path.exists(self.chain))
+
+    def test_too_many_opponents_is_refused(self):
+        self._cert(agents=8)
+        rc, out = self._chain(stamp="slow")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("DECISION arena=invalid", out)
+        self.assertIn("2-7 opponents", out)
+        self.assertFalse(os.path.exists(self.chain))
+
+    def test_missing_must_requirements_is_refused(self):
+        self._cert(validated=False, missing=["must ship"])
+        rc, out = self._chain(stamp="slow")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("DECISION arena=invalid", out)
         self.assertFalse(os.path.exists(self.chain))
 
 

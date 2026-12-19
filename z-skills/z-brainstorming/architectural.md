@@ -5,10 +5,13 @@ lane results to `z-writing-plans`. SKILL.md's R0-R12 still apply; this file
 adds the shape of the messages. If `ask.py mode` printed `MODE fast`,
 `fast.md` replaces the question in §2 and the review gate in §4. Do not ask.
 Under SLOW, SKILL.md R6 replaces both the same way: no question is sent;
-a Spike or a design-only request stops after its answer or its spec and
-ends with `handoff.py slow-done`; only a request that asks to build runs
-`handoff.py next --self z-brainstorming --event architectural-approved`
-after `check.py spec`.
+the decision is validated in a small z-arena bracket (`arena-slow.md`,
+2-7 opponents in a parallel background branch) and its champion is the
+design; the later five-lens spec self-review and extra reviewer passes are
+skipped, only `check.py spec` stays; a Spike or a design-only request stops
+after its answer or its spec and ends with `handoff.py slow-done`; only a
+request that asks to build runs `handoff.py next --self z-brainstorming
+--event architectural-approved` after `check.py spec`.
 
 ## Contents
 
@@ -51,7 +54,9 @@ For large or contested problems, draft approaches with 2-3 parallel
 do not converge: (a) maximum reuse of existing repo patterns, (b)
 current best practice per the web evidence, (c) smallest change that
 ships the goal. A contested lens is not picked here. `decide.py score`
-prints `DECISION`; render that option.
+prints `DECISION`; render that option. Under SLOW the z-arena bracket
+(`arena-slow.md`) replaces the drafters and breakers: its champion
+solution is the decision, and `ask.py chain --arena ...` picks it.
 
 ```
 Draft one design approach. Lens: [LENS]. Task: [TASK].
@@ -128,6 +133,10 @@ and targeted edits, in one message.
    Then the inline self-review per `spec-document-reviewer-prompt.md` — five
    lenses, one pass, about a minute; fix in place. Escalate to parallel
    reviewers only under that file's criteria, and wait for all of them.
+   Under SLOW with a valid arena certificate (`arena-result.json`,
+   `validated: true`) skip both the inline self-review and the escalated
+   reviewers: the z-arena bracket already attacked and defended the design.
+   Keep only `check.py spec`.
 3. Commit the spec (`git add` + `git commit`, one commit, after fixes)
    only when neither the user nor a loaded project or user instruction
    file says not to commit self-initiated files; otherwise leave the spec
@@ -152,7 +161,10 @@ SLOW there is no review gate: go straight to §5.
 
 Under SLOW only a request that asks to build comes here: a Spike or a
 design-only request stops after its answer or its spec and ends with
-`handoff.py slow-done` (SKILL.md R6).
+`handoff.py slow-done` (SKILL.md R6). The chain is opened by
+`ask.py chain --ledger .brainstorm/drafts/ledger.json --arena
+.brainstorm/drafts/arena-result.json` after `arena.py result` validated the
+z-arena champion (`arena-slow.md`).
 
 Invoke `z-writing-plans` (the name this port installs under). Pass the
 spec path as its input: the committed path

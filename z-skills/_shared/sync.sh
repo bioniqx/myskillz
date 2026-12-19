@@ -6,7 +6,7 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 dest_root="${1:-$(dirname "$script_dir")}"
 
 zai_client_src="$script_dir/zai_client.py"
-zai_skills="z-systematic-debugging z-writing-plans z-requirements-code-audit"
+zai_skills="z-arena z-systematic-debugging z-writing-plans z-requirements-code-audit"
 
 for skill in $zai_skills; do
     dest="$dest_root/$skill/scripts/zai_client.py"
@@ -26,7 +26,7 @@ for skill in $handoff_skills; do
 done
 
 flash_src="$script_dir/flash_pin.py"
-flash_skills="z-dev-team z-systematic-debugging z-writing-plans z-requirements-code-audit"
+flash_skills="z-arena z-dev-team z-systematic-debugging z-writing-plans z-requirements-code-audit"
 
 for skill in $flash_skills; do
     dest="$dest_root/$skill/scripts/flash_pin.py"

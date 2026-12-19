@@ -92,6 +92,8 @@ Vague boundaries are the main cause of duplicated work between lanes.
   z-design-breaker. Every lane follows the session model (SKILL.md R2);
   an agent file carries a thoughtLevel line and no model id.
   `decide.py score` prints the pick; the main thread renders it.
+  Under SLOW the z-arena bracket replaces the drafter and breaker lanes
+  (`arena-slow.md`): only the code/web fact lanes are dispatched here.
 - **Lanes over the cap → waves.** Dispatch the highest-value lanes first
   (the ones that can change the approach set), then refill in batches as
   completions arrive. Each wake-up costs a main-model turn, so never

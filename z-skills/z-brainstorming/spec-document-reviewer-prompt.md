@@ -13,6 +13,14 @@ On GLM this matters more, not less: a reviewer loop is a deep chain, and
 deep chains are where GLM's accuracy drops. One pass with five lenses,
 held in one context, beats five handoffs.
 
+## Under SLOW with an arena certificate, skip this pass
+
+When `.brainstorm/drafts/arena-result.json` has `validated: true`, the
+decision was already attacked, defended and judged in a z-arena bracket
+(`arena-slow.md`). Do not run the inline five lenses and do not dispatch the
+escalated reviewers; keep only `check.py spec` (mechanical lint) and fix its
+FAILs. The rules below apply when there is no valid arena certificate.
+
 ## Inline self-review — 5 lenses, one pass, about a minute, fix in place
 
 Stay on the effort pinned for this session. Flag only issues that would

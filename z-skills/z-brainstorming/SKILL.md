@@ -11,6 +11,7 @@ allowed-tools:
   - Bash(python3 *handoff.py*)
   - Bash(python3 *skills.py*)
   - Bash(python3 *ask.py*)
+  - Bash(python3 *arena.py*)
   - Bash(kill -0:*)
   - Agent
   - Read
@@ -26,8 +27,8 @@ metadata:
 # Brainstorming → Approved Design
 
 FAST is the default: read what the request touches, decide every open choice
-yourself, build, commit. SLOW decides the same way, with lanes and a review
-loop. Lower rule number wins a conflict. `MODE fast` and `MODE slow` do not
+yourself, build, commit. SLOW decides the same way, with lanes, a z-arena
+decision check, and only the QC that check does not cover. Lower rule number wins a conflict. `MODE fast` and `MODE slow` do not
 ask: their `PACE` NEXT replaces that gate and every approval step below.
 
 ## Mode — before round 1
@@ -61,7 +62,7 @@ later section.
   dirty-checkout refusal after one stash, agents installed this session, an
   irreversible action. The lane-and-approval sections below are background
   under FAST, never a gate.
-- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`.
+- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the decision is validated in a small z-arena bracket (2-7 opponents, default 6, run as a parallel background branch; `arena-slow.md`) before implementation and the later duplicate QC passes are skipped, and `handoff.py slow-done` files the summary table under `.done-slow`.
 
 A later message that directs FAST or SLOW is a new `ask.py mode` on that
 message. The script stores the choice with the session id in
@@ -73,7 +74,7 @@ session and expires after six hours; the prelude prints `NOTE:` when it drops on
 1. No code, scaffold or file write outside `.brainstorm/drafts/` until
    `check.py approve --asked design` prints `RESULT approve yes`. The
    stdin is the human reply, or the AUTO block of the FAST pick inside `open`.
-   Under SLOW the approval is `ask.py chain` printing `RESULT approve yes` where the NEXT line starts the chain; a `Width direct` or `Width short` NEXT line orders the edit itself and starts no chain.
+   Under SLOW the approval is `ask.py chain` printing `RESULT approve yes` after `arena.py result` validated the decision where the NEXT line starts the chain; a `Width direct` or `Width short` NEXT line orders the edit itself and starts no chain.
    PACE fast is the other exception: write `dev-team/plan.md` and run the printed `devteam.py start`. Do not wait for approve, and do not run `check.py send` on that plan.
    PACE direct and PACE short are FAST too: their NEXT line is the approval;
    implement and end with `fast-done`.
@@ -89,8 +90,9 @@ session and expires after six hours; the prelude prints `NOTE:` when it drops on
    in a tool result in this session. `check.py send` re-checks the draft;
    a line you cannot prove is labelled unverified or deleted.
 5. Run `check.py intake` on lane output before any of it enters the
-   draft. `check.py close` breaks and scores. `check.py send` is the
-   next tool in that same wake, after `DECISION` is known (R14).
+   draft. `check.py close` breaks and scores on non-SLOW paces; under SLOW
+   the z-arena certificate is the decision gate. `check.py send` is the
+   next tool in that same wake, after the pick is known (R14).
 6. Under SLOW nobody is asked (R6): an unsettled point gets one more lane
    or a decided default written into the spec's Assumptions and the summary.
 7. The main thread renders the DECISION line and does not choose an
@@ -174,8 +176,9 @@ stop: say it in one line and take the PACE fast route in the same turn.
   independent subsystems → plan lanes for the first sub-project only.
   Round 1, one message: direct reads + direct searches for single-hop
   questions + lanes for multi-hop ones + `Read architectural.md`, then
-  follow it. The ONLY skill you invoke next is `z-writing-plans`; lens
-  skills ride in skill lanes (`skill-lanes.md`).
+  follow it. The ONLY skill you invoke next is `z-writing-plans`; under
+  SLOW the z-arena bracket check runs first through `scripts/arena.py`
+  (`arena-slow.md`). Lens skills ride in skill lanes (`skill-lanes.md`).
 
 Human replies before hand-off: Spike 1-2 · Bounded 1-2 · Architectural
 2-3. Count before sending; over budget → merge messages.
@@ -249,17 +252,19 @@ dropped it. Re-read R0 before any tool call that writes.
 
 Under FAST nobody is asked either: an unsettled point gets the best option,
 chosen on what you read, and a one-line assumption (Mode). Under SLOW nobody
-is asked. `check.py close` prints `DECISION`; then run
-`ask.py chain --ledger .brainstorm/drafts/ledger.json --options .brainstorm/drafts/options.json`
-with no `--pick`: it chains the engine's leader and prints
-`RESULT approve yes`. `ask=unattacked` runs the missing breaker once;
-`DECISION stop` rewrites the options once from what survived and attacks
-again. A Spike or a design-only request stops after its answer or its
-spec and ends with `handoff.py slow-done`; only a request that asks to
-build takes the chain. There the design note (no `Approve this design?`
-line, no question mark) goes through `check.py send --ledger
-.brainstorm/drafts/ledger.json --pick <the chained id>`, then the spec,
-`check.py spec`, `handoff.py next --self z-brainstorming --event architectural-approved`.
+is asked. A SLOW decision is validated in z-arena (`arena-slow.md`):
+`arena.py prepare --agents 6`, `arena.py run` in a background branch,
+`arena.py result`; the champion is the decision. Then run
+`ask.py chain --ledger .brainstorm/drafts/ledger.json --arena .brainstorm/drafts/arena-result.json`
+with no `--pick`: the certificate is required, it picks the champion and
+prints `RESULT approve yes`. A Spike or a design-only request stops after
+its answer or its spec and ends with `handoff.py slow-done`; only a request
+that asks to build takes the chain. There the design note (no `Approve this
+design?` line, no question mark) goes through `check.py send --ledger
+.brainstorm/drafts/ledger.json --pick <the champion id>`, then the spec,
+`check.py spec` (the arena outcome replaces the five-lens self-review),
+`handoff.py next --self z-brainstorming --event architectural-approved`.
+Other paces keep `check.py close` + `ask.py chain --ledger ... --options ...`.
 
 ## R7 — Width
 
@@ -274,7 +279,7 @@ can change the approach set first, then refill in batches as completions arrive.
 
 A lane that finishes later wakes this thread for a full thinking pass.
 Do not launch a claim verifier, a runner-up, or a spec pre-draft.
-`check.py intake` and `check.py close` already gate claims and the pick.
+`check.py intake` and either `check.py close` (non-SLOW) or the SLOW z-arena certificate already gate claims and the pick.
 Unasked questions become assumptions, or under SLOW one more lane or a decided default, never a question (R6). Late results from the lanes
 you did launch: fold them in silently; message the user only if one
 invalidates something shown.
@@ -285,9 +290,12 @@ Spike/Bounded: this file only. Architectural: `architectural.md` in round 1.
 `research-playbook.md` for >3 web lanes or conflicting evidence.
 `z-tuning.md` only when configuring the runtime or hitting a
 GLM-specific failure. `fast.md` is reference only; follow the PACE fast NEXT.
+`arena-slow.md` under SLOW: the z-arena decision check, run before
+implementation; `scripts/arena.py` is run, never read.
 `spec-document-reviewer-prompt.md` on the
 Architectural path — load it for the inline self-review of every spec
-(architectural.md §4) and when launching escalated spec review lanes.
+(architectural.md §4) unless the SLOW arena certificate replaced that pass,
+and when launching escalated spec review lanes.
 `visual-companion.md` only if accepted. `scripts/check.py` is run
 (R14), never read.
 `siblings.md` when routing to or borrowing from a sibling.
@@ -427,10 +435,10 @@ The approved deliverable picks the next owner; announce it in one line. Under SL
 
 - **Architectural** → write the spec, then `z-writing-plans` with that
   path (`architectural.md` §5). On a human `approve yes`, run
-  `ask.py chain --pick <id>` first. Nothing else. Under SLOW a Spike or a design-only request stops after its answer or its spec and ends with `handoff.py slow-done`; only a request that asks to build chains, without a human approval: `ask.py chain` with no `--pick`.
+  `ask.py chain --pick <id>` first. Nothing else. Under SLOW a Spike or a design-only request stops after its answer or its spec and ends with `handoff.py slow-done`; only a request that asks to build chains, without a human approval: after `arena.py result`, `ask.py chain` with no `--pick` (the certificate is required).
 - **Bounded**, ≤3 files, one flow → implement here (TDD applies); then
   the `z-spot-reviewer` lane if R11 says so, fix its BLOCKER/MAJOR
-  findings, report done with the test line. Under SLOW that pass always runs: one reviewer pass on the whole final diff; fix every BLOCKER or MAJOR on the main thread, tests first, and run the pass again on the new delta until a review is clean, three rounds at most; name what is left in the summary.
+  findings, report done with the test line. Under SLOW a valid arena certificate replaces that pass: after the tests pass, skip `z-spot-reviewer` and go to `slow-done`, naming anything left in the summary. Without a certificate (Width direct has no decision) one reviewer pass still runs, fixing every BLOCKER or MAJOR and repeating until clean, three rounds at most.
 - **Bounded** that turned out to need >3 files or parallel slices →
   hand the approved design to `z-dev-team` instead of implementing.
 - **Spike** → the recommendation ends the task; building on it is a
@@ -449,7 +457,7 @@ read it. The script's own line is the repair. A non-zero exit is a
 result: do not retry the same input.
 
 1. `intake --root <repo>` — findings and claims together, when lanes return, before a lane line enters the draft. `cites` and `web` remain for one kind of line.
-2. `close --root <repo> --ledger <path> --options <path>` — stdin is `## BREAKERS` only. It loads the options file itself and prints `DECISION`. Do not pass `## DRAFT` here: the pick is not known yet.
+2. `close --root <repo> --ledger <path> --options <path>` — stdin is `## BREAKERS` only. It loads the options file itself and prints `DECISION`. Do not pass `## DRAFT` here: the pick is not known yet. Under SLOW `close` is replaced by `arena.py result` + `ask.py chain --arena ...`.
 3. `prove --ledger .brainstorm/drafts/ledger.json --offline` unless the user said live. Repair every FAIL, never show one.
 4. `spec <path>` — after the spec is written, before the five-lens review.
 5. `route` — same table as `handoff.py route`. Round 1 already ran `open`. Do not run `route` again. `ROUTE` other than `none` is binding. Always exit 0.
@@ -471,13 +479,20 @@ unverified stay labelled unverified. A spec FAIL is fixed in place.
 1. Round 1, after `open`, when the prelude printed `PACE: full`: `decide.py atoms` on the request, and the fact lanes, in that one message. `PACE: fast` writes one option and does not launch a lane. Make the atom call only when atoms printed no `ATOM` line; then `atoms --check --source <the request file> --ledger .brainstorm/drafts/ledger.json` with the call's ATOM lines on stdin, so `score` reads the frozen atoms. `decide.py add` once per kept finding, ledger at `.brainstorm/drafts/ledger.json`. Do not re-run context, mode, or route.
 2. When those lanes return: `check.py intake --root <repo>` on their findings and claims (`## CITES` and `## WEB`), and the drafters, in that same message. Architectural: three `z-drafter` lenses. Bounded with one existing flow: one drafter. Spike: no drafter. The answer is still one option and still needs a breaker.
 3. When the drafters return: write `.brainstorm/drafts/options.json` and launch one `z-design-breaker` per option. End the turn.
-4. When the breakers return: one `check.py close --root <repo> --ledger .brainstorm/drafts/ledger.json --options .brainstorm/drafts/options.json` with stdin `## BREAKERS` only. It prints `DECISION` from the options file. Then, in that same wake, `check.py send --ledger .brainstorm/drafts/ledger.json --pick <id>` on the draft that names that id. Show the design only when send prints `RESULT send fail=0`. `pick` renders that card. `ask` asks that one fork and ends the turn (R6); under SLOW `ask=<id>` is chained by `ask.py chain` with no `--pick` as the leader. `MODE fast` does not take that branch (the PACE fast NEXT). `stop` does not render. `unattacked` runs the missing breaker once. Never invent a fact. On `approve yes`, run `ask.py chain --pick <id>` (under SLOW the chain with no `--pick` already printed it, R6).
+4. When the breakers return: one `check.py close --root <repo> --ledger .brainstorm/drafts/ledger.json --options .brainstorm/drafts/options.json` with stdin `## BREAKERS` only. It prints `DECISION` from the options file. Then, in that same wake, `check.py send --ledger .brainstorm/drafts/ledger.json --pick <id>` on the draft that names that id. Show the design only when send prints `RESULT send fail=0`. `pick` renders that card. `ask` asks that one fork and ends the turn (R6); `MODE fast` does not take that branch (the PACE fast NEXT). `stop` does not render. `unattacked` runs the missing breaker once. Never invent a fact. On `approve yes`, run `ask.py chain --pick <id>`.
+
+   Under SLOW steps 2-4 are replaced by `arena-slow.md`: no drafters, no
+   breakers and no `check.py close`; `arena.py prepare`, `arena.py run` in
+   a background branch, `arena.py result`, then `ask.py chain --ledger
+   .brainstorm/drafts/ledger.json --arena .brainstorm/drafts/arena-result.json`
+   picks the champion and prints `RESULT approve yes`.
 
 ## Checklist (∥ = one concurrent message)
 
 - **Spike:** round 1 lanes → `check.py intake` → one breaker → `check.py close` → answer.
 - **Bounded:** round 1 lanes → `check.py intake` + one drafter → one breaker → `check.py close` → yes → implement or the R13 exit.
 - **Architectural:** round 1 lanes + `architectural.md` → `check.py intake` + three drafters → one breaker each → `check.py close` → approval → spec + `check.py spec` + inline self-review, one turn → z-writing-plans.
+- **SLOW (full/short):** round 1 atoms + lanes → intake + add + prove → `arena.py prepare` → `arena.py run` (background branch) → `arena.py result` → `ask.py chain --arena ...` → design note send → spec + `check.py spec` (self-review skipped) → build or `z-writing-plans` → `slow-done` (extra reviewer passes skipped).
 
 ## Red flags
 
@@ -513,6 +528,9 @@ unverified stay labelled unverified. A spec FAIL is fixed in place.
 - "I'll read three skills on the main thread" → three skill bodies in one
   context follow whichever was read last. One skill per lane, or one
   `context` path per slice (`skill-lanes.md`).
+- "Run drafters and breakers, then arena too" → the z-arena bracket
+  produces and attacks the decision once; running both pays twice for one
+  check (`arena-slow.md`).
 
 ## Harness fallbacks
 
@@ -558,6 +576,6 @@ R0 still applies: no implementation until `check.py approve` printed yes, or und
 1. `check.py send` printed `RESULT send fail=0`. A FAIL is repaired, not shown. PACE fast has no design draft, so this step does not apply.
 2. Line 1 is the Path line, `Path unchanged:`, or the hand-off line.
 3. FAST sends no design message: it states its pick in one line and builds. Otherwise a design message contains `Approve this design?`, an Assumptions section, and Out of scope. Under SLOW no message carries a question mark, and the design note is the one sent with `--pick`: no `Approve this design?` line; it states the pick, why it won, the assumptions it decided, and Out of scope.
-4. No write outside `.brainstorm/drafts/` until `check.py approve --asked design` printed yes on this reply. Under SLOW `ask.py chain` prints the approval, or a `Width direct` / `Width short` NEXT line is it. PACE fast may write `dev-team/plan.md` and start devteam.
+4. No write outside `.brainstorm/drafts/` until `check.py approve --asked design` printed yes on this reply. Under SLOW `ask.py chain` prints the approval after `arena.py result` validated the champion, or a `Width direct` / `Width short` NEXT line is it. PACE fast may write `dev-team/plan.md` and start devteam.
 5. The reply budget for this path is not exceeded.
 6. Each lane prompt is only the R11 slice. The rules were left in the agent file.

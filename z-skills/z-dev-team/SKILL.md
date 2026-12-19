@@ -232,8 +232,10 @@ while a review is open or not `APPROVED`; `--force` ships anyway and names them)
 When finish prints `FAST-DONE:`, run that `handoff.py fast-done` command before the report.
 Under SLOW, after `devteam finish`, brief z-code-reviewer under `dev-team/reviews/` for the review loop: one
 reviewer pass on the whole final diff; fix every BLOCKER or MAJOR on the main thread, tests first, and run the pass
-again on the new delta until a review is clean, three rounds at most; name what is left in the summary. Then
-`handoff.py slow-done` files the summary table under `.done-slow` and commits it; code this engine already committed is not
+again on the new delta until a review is clean, three rounds at most; name what is left in the summary. Exception:
+when `.brainstorm/drafts/chain.json` carries `"arena": true` (the decision was validated in z-arena by
+z-brainstorming), skip that extra pass and go straight to `slow-done`; the engine's own review and checks stand.
+Then `handoff.py slow-done` files the summary table under `.done-slow` and commits it; code this engine already committed is not
 committed twice.
 Show `SUMMARY`, `COMMIT` and `GITLAB` in the chat. Do not push.
 Report concisely: what was built, files changed, how it meets the request, review/verification outcome,

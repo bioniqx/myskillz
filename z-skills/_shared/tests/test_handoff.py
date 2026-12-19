@@ -820,6 +820,64 @@ class SlowModeTests(unittest.TestCase):
                 self.assertIn("slow-done --summary-file", self.binding_next(out))
 
 
+    def test_brainstorming_slow_full_goes_through_arena_then_chain(self):
+        root = self.git_root()
+        rc, out, err = self.run_at(
+            root, ["open", "--self", "z-brainstorming"],
+            "SLOW. Add a login endpoint to the existing api")
+        self.assertEqual(rc, 0, err)
+        nxt = self.binding_next(out)
+        for token in ("arena-slow.md", "arena.py prepare", "arena.py run",
+                      "run_in_background: true", "arena.py result",
+                      "ask.py chain", "--arena", "slow-done --summary-file"):
+            self.assertIn(token, nxt)
+        self.assertNotIn("three drafters", nxt)
+        self.assertNotIn("three breakers", nxt)
+        # prepare reads these two saved inputs
+        self.assertIn("Add a login endpoint",
+                      open(os.path.join(root, ".brainstorm", "drafts",
+                                        "request.txt"), encoding="utf-8").read())
+        self.assertIn("skill_dir:",
+                      open(os.path.join(root, ".brainstorm", "drafts",
+                                        "context.txt"), encoding="utf-8").read())
+
+    def test_brainstorming_slow_short_runs_a_small_arena_first(self):
+        root = self.git_root()
+        rc, out, err = self.run_at(
+            root, ["open", "--self", "z-brainstorming"],
+            "SLOW. make the empty state clearer")
+        self.assertEqual(rc, 0, err)
+        nxt = self.binding_next(out)
+        for token in ("Width short", "arena.py prepare --agents 4",
+                      "arena.py run --dir", "arena.py result",
+                      "arena-slow.md", "Do not start the chain"):
+            self.assertIn(token, nxt)
+        self.assertNotIn("z-design-breaker", nxt)
+        self.assertIn("replaces the attacker, the z-spot-reviewer pass", nxt)
+
+    def test_dev_team_slow_skips_the_extra_reviewer_after_an_arena_chain(self):
+        root = self.git_root()
+        drafts = os.path.join(root, ".brainstorm", "drafts")
+        os.makedirs(drafts)
+        with open(os.path.join(drafts, "chain.json"), "w", encoding="utf-8") as fh:
+            json.dump({"continue": True, "arena": True, "mode": "slow",
+                       "source": "arena", "pick": "a001"}, fh)
+        rc, out, err = self.run_at(
+            root, ["open", "--self", "z-dev-team"],
+            "SLOW. Fix the billing bug across the repo")
+        self.assertEqual(rc, 0, err)
+        nxt = self.binding_next(out)
+        self.assertNotIn("z-code-reviewer", nxt)
+        self.assertIn("slow-done --summary-file", nxt)
+        # Without the arena chain the extra reviewer pass stays named.
+        os.remove(os.path.join(drafts, "chain.json"))
+        rc, out, err = self.run_at(
+            root, ["open", "--self", "z-dev-team"],
+            "SLOW. Fix the billing bug across the repo")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("z-code-reviewer", self.binding_next(out))
+
+
 class BrainstormModeTests(unittest.TestCase):
     """brainstorm_mode: mode.json wins, else the repo stamp, else an empty string."""
 

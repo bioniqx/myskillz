@@ -44,6 +44,7 @@ class TestBrainstormOcSkillMd(unittest.TestCase):
             "  - Bash(python3 *handoff.py*)\n"
             "  - Bash(python3 *skills.py*)\n"
             "  - Bash(python3 *ask.py*)\n"
+            "  - Bash(python3 *arena.py*)\n"
             "  - Bash(kill -0:*)\n"
             "  - Agent\n"
             "  - Read\n"

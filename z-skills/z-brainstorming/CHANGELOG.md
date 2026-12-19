@@ -1,3 +1,39 @@
+# 10.23 (from 10.22) — 2026-12-19: SLOW validates the decision in z-arena and trims later QC
+
+Under SLOW the decision now passes a small z-arena bracket before any
+implementation, and the later QC passes that repeated the same check are cut.
+
+- `scripts/arena.py` is the SLOW stage entry point. `prepare` builds
+  `.brainstorm/drafts/arena-task.md` from the saved request, frozen atoms,
+  ledger facts and live context, and initializes a fresh small arena (default
+  6 opponents, 2-7 allowed: under 8). `run` drives it through z-arena's
+  headless parallel runner in a background branch (or the Agent lane when no
+  API key is present). `result` verifies the champion covers every frozen
+  MUST requirement and writes `.brainstorm/drafts/arena-result.json` with the
+  solution path and sha256.
+- `ask.py chain` without `--pick` now requires a valid z-arena certificate,
+  picks the champion id, writes `chain.json` with `mode: slow` and
+  `arena: true`, and prints `RESULT approve yes`. Missing, stale or tampered
+  certificates are refused with the one repair; a human `--pick` is unchanged.
+- SLOW full and Width short replace the three-drafter / breaker waves,
+  `check.py close`/`decide.py score`, the spec five-lens self-review and the
+  extra post-build reviewer passes with the arena check. `check.py spec`,
+  `check.py send`, tests, the Width short mutant gate and `slow-done --check`
+  stay. z-dev-team skips its extra post-finish z-code-reviewer pass when the
+  chain carries `arena: true`; the engine's own review stays.
+- z-arena gains `scripts/arena_run.py`: the same bracket state machine,
+  prompts, rubric and templates, but each phase fans out through `zai_client`
+  with at most 8 concurrent HTTP calls; every competitor receives the same
+  task and one strategy card, waves use `--wave agents`. `zai_client.py` and
+  `flash_pin.py` are vendored into z-arena by `_shared/sync.sh`.
+- The SLOW prelude saves `.brainstorm/drafts/request.txt` and `context.txt`
+  for `arena.py prepare` and prints the new flow. `arena-slow.md` documents
+  the protocol, the Agent fallback and the exact list of skipped QC steps.
+
+z-dev-team: SKILL.md Phase 4 gains the `arena: true` exception; z-arena gets
+its metadata models/harness lines; `_shared/handoff.py` propagates the SLOW
+contract and prelude to every ring skill.
+
 # 10.22 (from 10.21) — 2026-12-19: purpose namespaces and combo picks
 
 Every skill in the folder now carries a purpose namespace in its folder and

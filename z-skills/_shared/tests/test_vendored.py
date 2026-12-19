@@ -11,9 +11,9 @@ class TestVendored(unittest.TestCase):
         shared_dir = os.path.join(repo_root, 'z-skills/_shared')
 
         skills = {
-            'zai_client.py': ['z-systematic-debugging', 'z-writing-plans', 'z-requirements-code-audit'],
+            'zai_client.py': ['z-arena', 'z-systematic-debugging', 'z-writing-plans', 'z-requirements-code-audit'],
             'flash_pin.py': [
-                'z-dev-team', 'z-systematic-debugging', 'z-writing-plans',
+                'z-arena', 'z-dev-team', 'z-systematic-debugging', 'z-writing-plans',
                 'z-requirements-code-audit',
             ],
             'handoff.py': [

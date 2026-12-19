@@ -14,6 +14,7 @@ leader is not a pick there. The chain file tells z-writing-plans to hand the
 plan to z-dev-team without another question.
 """
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -50,7 +51,7 @@ def _pick_id(line):
     return line.split("=", 1)[1].split()[0]
 
 
-def write_chain(path, pick, source, mode=None, nxt=None):
+def write_chain(path, pick, source, mode=None, nxt=None, arena=False):
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     body = {
@@ -59,6 +60,8 @@ def write_chain(path, pick, source, mode=None, nxt=None):
         "pick": pick,
         "next": list(nxt) if nxt else ["spec", "z-writing-plans", "z-dev-team"],
     }
+    if arena:
+        body["arena"] = True
     if mode:
         body["mode"] = mode
         body["ts"] = int(time.time())
@@ -247,17 +250,53 @@ def cmd_wait(a):
     return 2
 
 
-def _chain_repair(line, options, atoms, ledger, deps, reports):
-    """The one repair a refused chain names. SLOW never hands it to the user."""
-    if line == "DECISION ask=unattacked":
-        ranked = _ranked(options, atoms, ledger, deps, reports)
-        leader = " %s" % ranked[0].get("id") if ranked else ""
-        return ("the score leader%s has no reproduced break: run one breaker on it, "
-                "then chain again." % leader)
-    if line == "DECISION stop":
-        return ("every option is broken or scores under zero: rewrite the options once "
-                "from what survived the breakers, attack them, then chain again.")
-    return "re-run check.py close with ## BREAKERS, then chain again."
+def arena_certificate(path):
+    """(state, body_or_reason) for a z-arena SLOW certificate."""
+    p = Path(path)
+    if not p.is_file():
+        return "missing", "run arena.py prepare, run and result first"
+    try:
+        body = json.loads(p.read_text(encoding="utf-8") or "{}")
+    except (OSError, ValueError) as exc:
+        return "invalid", "certificate is not readable JSON (%s)" % exc
+    if not isinstance(body, dict) or body.get("source") != "z-arena":
+        return "invalid", "certificate is not a z-arena result"
+    if body.get("validated") is not True:
+        return "invalid", "z-arena did not validate this decision"
+    if body.get("atoms_missing"):
+        return "invalid", "champion misses MUST requirements: %s" % (
+            "; ".join(str(x) for x in body["atoms_missing"][:5]))
+    champion = str(body.get("champion") or "").strip()
+    if not champion:
+        return "invalid", "certificate has no champion"
+    try:
+        agents, rounds = int(body.get("agents") or 0), int(body.get("rounds") or 0)
+    except (TypeError, ValueError):
+        return "invalid", "certificate has invalid agents or rounds"
+    if agents < 2 or agents > 7:
+        return "invalid", "z-arena needs 2-7 opponents, got %d" % agents
+    if rounds < 1:
+        return "invalid", "z-arena ran zero rounds"
+    sol = Path(str(body.get("solution") or ""))
+    if not sol.is_file():
+        return "invalid", "champion solution is missing: %s" % sol
+    try:
+        data = sol.read_bytes()
+    except OSError as exc:
+        return "invalid", "champion solution is unreadable (%s)" % exc
+    if not data.strip():
+        return "invalid", "champion solution is empty"
+    if hashlib.sha256(data).hexdigest() != body.get("sha256"):
+        return "invalid", "champion solution changed after the arena result"
+    req = Path(".brainstorm/drafts/request.txt")
+    if req.is_file():
+        try:
+            req_sha = hashlib.sha256(req.read_bytes()).hexdigest()
+        except OSError as exc:
+            return "invalid", "request file is unreadable (%s)" % exc
+        if body.get("request_sha256") and body.get("request_sha256") != req_sha:
+            return "invalid", "arena result belongs to a different request"
+    return "ok", body
 
 
 def cmd_chain(a):
@@ -266,30 +305,35 @@ def cmd_chain(a):
     pick = a.pick
     source = "user"
     if not pick:
-        # SLOW has nobody to approve, so the engine names the pick: a narrow
-        # margin chains its leader; an unattacked leader or a stop is refused.
-        try:
-            options, atoms, led, deps, reports = _load(a.ledger, a.options)
-        except (OSError, json.JSONDecodeError) as exc:
-            print("NEXT: options or ledger is not readable (%s). Fix them and re-run "
-                  "chain. Do not ask the user." % exc)
+        # SLOW has nobody to approve: z-arena must have validated the decision
+        # and its champion is the pick. A missing or stale certificate refuses.
+        state, body = arena_certificate(a.arena)
+        if state != "ok":
+            print("DECISION arena=%s" % state)
+            if state == "invalid":
+                print("FAIL arena - %s" % body)
+            print("NEXT: the SLOW decision must be checked by z-arena first: run "
+                  "arena.py prepare, arena.py run in the background (or the Agent "
+                  "lane fallback), arena.py result, then chain again. Do not ask the user.")
             return 2
-        line = auto_decision(options, atoms, led, deps, reports)
-        pick = _pick_id(line)
-        if not pick:
-            print(line)
-            print("NEXT: %s Do not ask the user."
-                  % _chain_repair(line, options, atoms, led, deps, reports))
-            return 2
-        source = "auto"
+        pick = body["champion"]
+        source = "arena"
         print("AUTO")
-        print("DECISION pick=%s auto=1" % pick)
+        print("DECISION pick=%s arena=1" % pick)
         # The AUTO block satisfies approve's auto rule; recording it here keeps
         # that gate without a separate approve call, as `fast` does.
         print("RESULT approve yes")
-    write_chain(a.chain, pick, source, mode=mode)
+    write_chain(a.chain, pick, source, mode=mode, arena=(source == "arena"))
     print("CHAIN %s" % pick)
-    if source == "auto":
+    if source == "arena":
+        print("NEXT: write the design note from the arena champion and run check.py "
+              "send --ledger %s --pick %s until it prints fail=0; write the spec and "
+              "run check.py spec <path> (the arena outcome replaces the later five-lens "
+              "self-review). A Spike or a design-only request stops after its answer or "
+              "its spec and ends with handoff.py slow-done. Only when the request asks "
+              "to build, run handoff.py next --self z-brainstorming --event "
+              "architectural-approved." % (a.ledger, pick))
+    elif source == "auto":
         print("NEXT: write the design note and run check.py send --ledger %s --pick %s "
               "until it prints fail=0; write the spec and run check.py spec <path>. "
               "A Spike or a design-only request stops after its answer or its spec and "
@@ -336,9 +380,11 @@ def main(argv=None):
     f.set_defaults(fn=cmd_fast)
     c = sub.add_parser("chain")
     c.add_argument("--pick", default="",
-                   help="omit it and the engine names the pick (the SLOW form)")
+                   help="omit it and the z-arena champion is the pick (the SLOW form)")
     c.add_argument("--ledger", default=".brainstorm/drafts/ledger.json")
     c.add_argument("--options", default=".brainstorm/drafts/options.json")
+    c.add_argument("--arena", default=".brainstorm/drafts/arena-result.json",
+                   help="the z-arena certificate the SLOW chain requires")
     c.add_argument("--chain", default=".brainstorm/drafts/chain.json")
     c.add_argument("--mode", default=".brainstorm/drafts/mode.json")
     c.set_defaults(fn=cmd_chain)

@@ -1284,7 +1284,8 @@ def _sibling_scripts(scripts, skill):
 SLOW_AUTO = ("SLOW decides: quality first, nobody is asked. Read the code, and research a "
              "load-bearing fact on primary sources before trusting it. Weigh the "
              "approaches, choose the best one and continue the chain without approval. "
-             "After the build, review the "
+             "z-brainstorming checks the decision in z-arena before it implements and skips "
+             "its later reviewer passes when that check passed; other SLOW paths review the "
              "whole change, fix every finding, and repeat until a review is clean; a cap the "
              "engine reaches is finished on the main thread, not handed to the user. Lanes "
              "have no budget: dispatch every lane you will cite, in batches. Three stops "
@@ -1335,12 +1336,42 @@ def brainstorm_mode():
     return kind if kind in ("fast", "slow") else ""
 
 
+def _arena_chain():
+    """True when the SLOW chain came from a z-arena validated decision."""
+    path = os.path.join(_repo_root(), ".brainstorm", "drafts", "chain.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            body = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    return isinstance(body, dict) and body.get("arena") is True
+
+
 def _slow_fit_next(width, scripts, self_name):
     """The fitted-width SLOW row: the edit stays small, the oracle still runs."""
     decide = os.path.join(scripts, "decide.py")
     mutant = os.path.join(_sibling_scripts(scripts, "z-dev-team"), "devteam.py")
+    arena = os.path.join(scripts, "arena.py")
     head = ("NEXT: PACE: slow. Width %s. Run python3 %s atoms on this request "
             "first. " % (width, decide))
+    if self_name == "z-brainstorming" and width == "short":
+        body = ("Read arena-slow.md once. Then python3 %s prepare --agents 4, launch python3 %s run --dir "
+                ".brainstorm/drafts/arena with run_in_background: true, and when it "
+                "finishes run python3 %s result. The arena champion is the decision; "
+                "implement at most 3 files in this session, tests first. "
+                "Do not start the chain: this line is the SLOW approval. "
+                % (arena, arena, arena))
+        tail = ("A load-bearing fact gets one web lane. The arena check replaces the "
+                "attacker, the z-spot-reviewer pass and the later spec self-review. "
+                "After the tests pass, bind each new assertion: CLAIM <assertion "
+                "text> :: <file>:<line> lines on stdin to python3 %s claim --root "
+                "., then run the mutant gate: python3 %s mutant --file <the test "
+                "file> --cmd <the test command>. MUTANT weak: strengthen the test "
+                "on the main thread and run the gate again, twice at most; a "
+                "leftover is named in the summary.%s Do not re-run open."
+                % (decide, mutant, _slow_ship(
+                    "After that mutant gate passes, and not before")))
+        return head + body + tail
     if width == "direct":
         body = ("One named file, tests first, in this session. No design lane, "
                 "no plan, no dev-team. ")
@@ -1368,32 +1399,38 @@ def _slow_fit_next(width, scripts, self_name):
 
 def _slow_brainstorm_next(pace, scripts):
     decide = os.path.join(scripts, "decide.py")
+    arena = os.path.join(scripts, "arena.py")
     if pace in ("direct", "short"):
         return _slow_fit_next(pace, scripts, "z-brainstorming")
-    return ("NEXT: PACE: slow. fast.md stays unread. Round 1: one message, "
-            "python3 %s atoms on this same request, plus the fact lanes: code "
-            "lanes, and one web lane per load-bearing fact, at most %d agents "
-            "in that message. Round 2: three drafters in one wave, then three "
-            "breakers in the next wave, then check.py close. A wave waits for "
-            "a lane to return or to be stopped past stall, not for a poll. "
-            "Then one more breaker on the score leader with the fact list "
-            "reversed, then "
-            "python3 %s score --ledger .brainstorm/drafts/ledger.json. Run "
-            "python3 %s prove --cap 8 --ledger "
+    return ("NEXT: PACE: slow. fast.md stays unread. Read arena-slow.md once. "
+            "Round 1: one message, python3 %s atoms on this same request, plus "
+            "the fact lanes: code lanes, and one web lane per load-bearing "
+            "fact, at most %d agents in that message. Freeze the atoms into "
+            ".brainstorm/drafts/ledger.json with decide.py atoms-check --source "
+            ".brainstorm/drafts/request.txt --ledger .brainstorm/drafts/ledger.json. "
+            "When the lanes return, run check.py intake on their findings and claims, decide.py add "
+            "once per kept finding, and python3 %s prove --cap 8 --ledger "
             ".brainstorm/drafts/ledger.json on the load-bearing web facts. "
-            "Then python3 %s chain --ledger .brainstorm/drafts/ledger.json "
-            "--options .brainstorm/drafts/options.json: it chains the engine's "
-            "leader and prints RESULT approve yes. ask=unattacked: run the "
-            "missing breaker once. DECISION stop: rewrite the options once from "
-            "what survived, attack again, then chain. A Spike or a design-only "
-            "request stops after its answer or its spec and takes no chain. "
-            "When the request asks to build, write the design note and run "
+            "Then run python3 %s prepare --agents 6 (2-7 allowed; under 8) and "
+            "launch python3 %s run --dir .brainstorm/drafts/arena with "
+            "run_in_background: true: z-arena checks the decision in that "
+            "parallel branch, so end the turn and do not poll. If it prints "
+            "ARENA-NO-KEY, run the z-arena Agent lane with the same agents and "
+            "wave=agents as arena-slow.md says. When it finishes, run python3 "
+            "%s result; the champion is the decision. Run python3 %s chain "
+            "--ledger .brainstorm/drafts/ledger.json --arena "
+            ".brainstorm/drafts/arena-result.json: it picks the champion and "
+            "prints RESULT approve yes. A Spike or a design-only request stops "
+            "after its answer or its spec and takes no chain. When the request "
+            "asks to build, write the design note from the champion and run "
             "check.py send --ledger .brainstorm/drafts/ledger.json --pick <the "
-            "chained id> until it prints fail=0, write the spec, run check.py "
-            "spec, then handoff.py next --self z-brainstorming --event "
-            "architectural-approved; that chain does not commit in this step. "
-            "Do not re-run open."
-            % (decide, SLOW_AGENT_CAP, decide, decide, os.path.join(scripts, "ask.py"))
+            "champion id> until it prints fail=0, write the spec, run check.py "
+            "spec (the arena check replaces the five-lens self-review and the "
+            "later extra reviewer passes), then handoff.py next --self "
+            "z-brainstorming --event architectural-approved; that chain does "
+            "not commit in this step. Do not re-run open."
+            % (decide, SLOW_AGENT_CAP, decide, arena, arena, arena,
+               os.path.join(scripts, "ask.py"))
             ) + _slow_ship("For a Spike or a design-only request, once the spec or the "
                            "answer is written")
 
@@ -1425,6 +1462,7 @@ def _prelude(args, text):
             # SLOW keeps the repo context block: the fact lanes need the same
             # tree, manifests and deps the FAST prelude prints.
             ctx_code = 0
+            out = ""
             if os.path.isfile(ctx):
                 ctx_code, out = _run_local(["sh", ctx], timeout=45)
                 _print_block(out)
@@ -1440,6 +1478,19 @@ def _prelude(args, text):
             else:
                 _print_block("PRELUDE-SKIP ask.py missing\n")
                 ask_code = 1
+            # z-arena prepare reads these inputs; drafts are the allowed
+            # pre-approval write space.
+            try:
+                os.makedirs(os.path.join(_repo_root(), ".brainstorm", "drafts"),
+                            exist_ok=True)
+                with open(os.path.join(_repo_root(), ".brainstorm", "drafts",
+                                       "request.txt"), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                with open(os.path.join(_repo_root(), ".brainstorm", "drafts",
+                                       "context.txt"), "w", encoding="utf-8") as fh:
+                    fh.write(out if isinstance(out, str) else "")
+            except OSError as exc:
+                print("NOTE: could not save draft request/context (%s)" % exc)
             print("PACE: slow")
             if ctx_code or ask_code:
                 return ctx_code or ask_code, (
@@ -1685,6 +1736,10 @@ def _prelude(args, text):
             print("PACE: slow")
             if pace in ("direct", "short"):
                 return 0, _slow_fit_next(pace, scripts, "z-dev-team")
+            review_tail = ("" if _arena_chain() else
+                           "After devteam finish, one z-code-reviewer pass on the "
+                           "final delta, briefed under dev-team/reviews/. "
+                           + _SLOW_REVIEW)
             return 0, ("NEXT: PACE: slow. One engine call using that D= path. "
                        "The first call is the route-first rule (start, "
                        "brief-debug, or review-pr). Profile is strict: every "
@@ -1693,10 +1748,8 @@ def _prelude(args, text):
                        "MUTANT lines. Nobody is asked: answer every blocking "
                        "question and every plan assumption yourself, from the "
                        "code or one web lane, and SendMessage the answer. Do "
-                       "not call next until a lane has finished. After "
-                       "devteam finish, one z-code-reviewer pass on the final "
-                       "delta, briefed under dev-team/reviews/. "
-                       "%sDo not re-run open." % _SLOW_REVIEW
+                       "not call next until a lane has finished. %s"
+                       "Do not re-run open." % review_tail
                        ) + _slow_ship("After that review is clean, and not before")
         if mode == "fast" and pace == "full":
             # Default FAST used to fall through into RED, GREEN, and a reviewer.
