@@ -3,14 +3,16 @@
 
 The catalog is the frontmatter of every z-*/SKILL.md under the skills root
 that holds this skill (and under the harness skill dirs that exist). pick
-ranks it against the request. call prints, for each name it is given, the
-lane brief a subagent needs, the hand-off an engine skill needs, or the
-SKIP / FAIL that keeps the run honest.
+ranks it against the request and prints a COMBO line naming up to three
+candidates whose matched tokens cover different parts of the request. call
+prints, for each name it is given, the lane brief a subagent needs, the
+hand-off an engine skill needs, or the SKIP / FAIL that keeps the run honest.
 
   skills.py pick [--root DIR] [--max N]
                   stdin: the request. Prints CATALOG, one CANDIDATE line per
-                  ranked skill (or CANDIDATE none), then NEXT and RESULT
-                  pick. Always exit 0.
+                  ranked skill (or CANDIDATE none), COMBO with the suggested
+                  combination (or COMBO none), then NEXT and RESULT pick.
+                  Always exit 0.
   skills.py call --to A,B,C [--root DIR] [--cap N] [--why TEXT]
                   stdin: the request. One block per name in the order given:
                   a LENS block with its PROMPT, an ENGINE block with its
@@ -63,6 +65,22 @@ ENGINE_RULE = "Every ENGINE block is the hand-off its NEXT line names."
 # A mistyped name shares no whole token: this many leading characters still
 # name the skills near it.
 NEAR_PREFIX = 4
+# Purpose namespaces after z-. A combo prefers distinct matched tokens, not
+# distinct families, so a same-family set (gsap-react + animate + choreograph)
+# still combines; family() labels the namespaces a skill can live in.
+FAMILIES = ("game-design", "game-dev", "psychology", "vercel", "video", "ui")
+COMBO_MAX = 3
+COMBO_FLOOR = 0.08
+# Words too generic to identify a distinct question in the combo step: they
+# match many descriptions, so a second skill must bring a more specific token.
+# Ranking keeps them; only combo marginal value ignores them.
+COMBO_GENERIC = frozenset((
+    "page", "pages", "menu", "menus", "command", "commands", "style", "styles",
+    "theme", "themes", "layout", "layouts", "screen", "screens", "ui", "ux", "app",
+    "web", "site", "sites", "component", "components", "design", "designs", "user",
+    "users", "system", "systems", "content", "text", "data", "file", "files",
+    "build", "make", "create", "write", "review", "audit", "fix",
+))
 
 # Function words, folded the way a request is. Request side only: they say how
 # a sentence hangs together, never which skill it needs, and a short Vietnamese
@@ -198,7 +216,7 @@ def _wanted(request):
     separator.
 
     Only a request gets the pairs: "neo brutalism" and "neo-brutalism" both
-    try neobrutalism, the one name token of z-neobrutalism. Catalog text is
+    try neobrutalism, the one name token of z-ui-neobrutalism. Catalog text is
     never pair-joined, and function words are dropped here, not there.
     """
     found = [token for token in tokens(request) if token not in STOPWORDS]
@@ -217,6 +235,15 @@ def _fields(entry):
     return [(field, set(tokens(_text(entry, key))), weight) for field, key, weight in FIELDS]
 
 
+def family(name):
+    """The purpose namespace of a catalog name (ui, game-design, ...), or core."""
+    bare = name[2:] if name.startswith("z-") else name
+    for prefix in FAMILIES:
+        if bare == prefix or bare.startswith(prefix + "-"):
+            return prefix
+    return "core"
+
+
 def _mentioned(folded, name):
     """True when the folded request holds the skill name as a whole word."""
     if not name:
@@ -224,8 +251,8 @@ def _mentioned(folded, name):
     return re.search(r"(?<![a-z0-9-])%s(?![a-z0-9-])" % re.escape(name), folded) is not None
 
 
-def rank(request, entries, limit=6):
-    """Entries scored against the request, best first, at most limit rows.
+def _rank_all(request, entries):
+    """Every scored row paired with the request tokens it matched, best first.
 
     idf(t) is 1 + ln(N / df(t)); df counts the entries holding t in any field.
     A mention (the entry name as a whole word in the request) sorts first, then
@@ -234,8 +261,6 @@ def rank(request, entries, limit=6):
     to six field:token pairs with the biggest contribution first.
     """
     entries = list(entries)
-    if limit <= 0:
-        return []
     fields = [_fields(entry) for entry in entries]
     wanted = _wanted(request)
     df = dict((token, sum(1 for entry in fields
@@ -244,7 +269,7 @@ def rank(request, entries, limit=6):
     folded = handoff.fold_ascii(request or "")
     rows = []
     for entry, entry_fields in zip(entries, fields):
-        score, hits = 0.0, []
+        score, hits, token_scores = 0.0, [], {}
         for token in wanted:
             if not df[token]:
                 continue
@@ -252,13 +277,14 @@ def rank(request, entries, limit=6):
             for order, (field, held, weight) in enumerate(entry_fields):
                 if token in held:
                     score += weight * weight_idf
+                    token_scores[token] = weight * weight_idf
                     hits.append((-weight * weight_idf, order, "%s:%s" % (field, token)))
                     break
         if score <= 0:
             continue
         name = entry.get("name") or ""
         mention = _mentioned(folded, name)
-        rows.append({
+        rows.append(({
             "name": name,
             "score": score,
             "why": "mention" if mention else " ".join(hit[2] for hit in sorted(hits)[:6]),
@@ -267,9 +293,54 @@ def rank(request, entries, limit=6):
             "user_only": bool(entry.get("user_only")),
             "path": entry.get("path", ""),
             "root": entry.get("root", ""),
-        })
-    rows.sort(key=lambda row: (not row["mention"], -row["score"], row["name"]))
-    return rows[:limit]
+        }, token_scores))
+    rows.sort(key=lambda item: (not item[0]["mention"], -item[0]["score"], item[0]["name"]))
+    return rows
+
+
+def rank(request, entries, limit=6):
+    """Entries scored against the request, best first, at most limit rows."""
+    if limit <= 0:
+        return []
+    return [row for row, _scores in _rank_all(request, entries)][:limit]
+
+
+def combo(detailed, limit=COMBO_MAX):
+    """Up to limit skill names from _rank_all rows, one question per slot.
+
+    The highest-ranked row that can run leads (a user-only skill only with a
+    mention). Each next row is the one whose matched tokens not yet covered
+    carry the largest weight: value = sum of contribution of new tokens. So a
+    specialist on one rare token beats a generalist whose only new match is a
+    common word. A row must score at least COMBO_FLOOR of the leader. The
+    result is the suggested `call --to` list.
+    """
+    if not detailed or limit <= 0:
+        return []
+    pool = [(row, scores) for row, scores in detailed
+            if not row["user_only"] or row["mention"]]
+    if not pool:
+        return []
+    top = pool[0][0]["score"]
+    chosen = [pool[0][0]["name"]]
+    covered = set(pool[0][1])
+    while len(chosen) < limit:
+        best = None
+        for row, scores in pool:
+            if row["name"] in chosen or row["score"] < top * COMBO_FLOOR:
+                continue
+            marginal = sum(value for token, value in scores.items()
+                           if token not in covered and token not in COMBO_GENERIC)
+            if marginal <= 0:
+                continue
+            if best is None or marginal > best[0]:
+                best = (marginal, row, scores)
+        if best is None:
+            break
+        _marginal, row, scores = best
+        chosen.append(row["name"])
+        covered |= set(scores)
+    return chosen
 
 
 def _roots(root):
@@ -280,21 +351,26 @@ def _roots(root):
 def _pick(args, request):
     roots = _roots(args.root)
     entries = catalog(args.root)
-    rows = rank(request, entries, args.max)
+    detailed = _rank_all(request, entries)
+    rows = [row for row, _matched in detailed[:args.max]]
+    chosen = combo(detailed)
     at_root = " --root %s" % roots[0] if args.root is not None else ""
     print("CATALOG %d skills under %s" % (len(entries), ", ".join(roots)))
     for row in rows:
         print("CANDIDATE %s score=%.2f kind=%s invoke=%s why=%s"
               % (row["name"], row["score"], row["kind"],
                  "user" if row["user_only"] else "model", row["why"]))
-    if rows:
-        nxt = ("pick is a shortlist, not a verdict: keep up to three candidates whose why "
-               "matches different parts of the request, then run python3 %s call --to "
-               "<name,name>%s [--why TEXT] on this same request; one call takes several "
-               "skills. invoke=user marks a skill the model may not load unless the "
-               "request names it." % (SKILLS_PY, at_root))
-    else:
+    if not rows:
         print("CANDIDATE none")
+    print("COMBO: %s" % (",".join(chosen) if chosen else "none"))
+    if rows:
+        nxt = ("pick is a shortlist, not a verdict: COMBO names up to three candidates "
+               "covering different parts of the request (adjust it when a why repeats "
+               "another part), then run python3 %s call --to <name,name>%s [--why TEXT] "
+               "on this same request; one call takes several skills. invoke=user marks a "
+               "skill the model may not load unless the request names it."
+               % (SKILLS_PY, at_root))
+    else:
         nxt = ("no sibling skill scored above zero: brainstorm without a lens, or call a "
                "skill by hand when the request asks for it, python3 %s call --to <name>%s."
                % (SKILLS_PY, at_root))
@@ -316,7 +392,7 @@ def _split_names(text):
 
 def _resolve_name(name, entries):
     """The catalog name for a listed name: exact, or with the z- prefix added
-    (animate -> z-animate). A miss keeps the name as given for the FAIL line."""
+    (animate -> z-ui-animate). A miss keeps the name as given for the FAIL line."""
     if name == SELF or name in entries:
         return name
     prefixed = "z-" + name

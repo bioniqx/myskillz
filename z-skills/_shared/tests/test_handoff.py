@@ -1551,9 +1551,9 @@ class SpecLintTests(unittest.TestCase):
 
 NEW_SIBLINGS = (
     "z-find-skills",
-    "z-frontend-design",
+    "z-ui-frontend-design",
     "z-ui-ux-pro-max",
-    "z-awesome-gamedev",
+    "z-game-dev-router",
     "z-video-shotcraft",
     "z-viral-video-studio",
 )
@@ -1588,7 +1588,7 @@ class SiblingRouteTests(unittest.TestCase):
                      "thiet ke giao dien"):
             with self.subTest(text=text):
                 _rc, out = run(["route", "--self", "z-brainstorming"], text)
-                self.assertIn("HANDOFF z-frontend-design", out)
+                self.assertIn("HANDOFF z-ui-frontend-design", out)
 
     def test_ui_ux_system_requests_route_to_ui_ux_pro_max(self):
         for text in ("set up a design system for the dashboard",
@@ -1601,16 +1601,16 @@ class SiblingRouteTests(unittest.TestCase):
                 self.assertIn("HANDOFF z-ui-ux-pro-max", out)
 
     def test_frontend_design_still_wins_for_its_own_phrases(self):
-        # z-frontend-design sits before z-ui-ux-pro-max in the rule table.
+        # z-ui-frontend-design sits before z-ui-ux-pro-max in the rule table.
         for text in ("make the ui look distinctive", "visual design pass",
                      "thiet ke giao dien"):
             _rc, out = run(["route", "--self", "z-brainstorming"], text)
-            self.assertIn("HANDOFF z-frontend-design", out)
+            self.assertIn("HANDOFF z-ui-frontend-design", out)
 
     def test_vietnamese_diacritics_fold_before_matching(self):
         cases = (
-            ("thi\u1ebft k\u1ebf giao di\u1ec7n", "z-frontend-design"),
-            ("l\u00e0m game", "z-awesome-gamedev"),
+            ("thi\u1ebft k\u1ebf giao di\u1ec7n", "z-ui-frontend-design"),
+            ("l\u00e0m game", "z-game-dev-router"),
             ("t\u00ecm skill", "z-find-skills"),
         )
         for text, target in cases:
@@ -1623,7 +1623,7 @@ class SiblingRouteTests(unittest.TestCase):
                      "add a shader to the player"):
             with self.subTest(text=text):
                 _rc, out = run(["route", "--self", "z-brainstorming"], text)
-                self.assertIn("HANDOFF z-awesome-gamedev", out)
+                self.assertIn("HANDOFF z-game-dev-router", out)
 
     def test_product_video_requests_route_to_shotcraft(self):
         for text in ("create a product promo video",
@@ -1660,12 +1660,12 @@ class SiblingRouteTests(unittest.TestCase):
         probes = {
             "z-find-skills": ("find a skill for image search",
                               "the request asks to find or install a skill"),
-            "z-frontend-design": ("visual design pass",
+            "z-ui-frontend-design": ("visual design pass",
                                   "the request is a UI or visual design change"),
             "z-ui-ux-pro-max": ("set up a design system for the dashboard",
                                 "the request is UI/UX system work: design systems, "
                                 "typography, accessibility, or ux review"),
-            "z-awesome-gamedev": ("lam game",
+            "z-game-dev-router": ("lam game",
                                   "the request is game development work"),
             "z-video-shotcraft": ("create a product promo video",
                                   "the request is a product promo video"),
@@ -1685,9 +1685,9 @@ class SiblingRouteTests(unittest.TestCase):
     def test_brainstorming_gained_the_six_exit_events(self):
         expected = (
             ("find-skill", "z-find-skills"),
-            ("ui-design", "z-frontend-design"),
+            ("ui-design", "z-ui-frontend-design"),
             ("ui-ux", "z-ui-ux-pro-max"),
-            ("game-dev", "z-awesome-gamedev"),
+            ("game-dev", "z-game-dev-router"),
             ("product-video", "z-video-shotcraft"),
             ("viral-video", "z-viral-video-studio"),
         )
@@ -1710,7 +1710,7 @@ class SiblingRouteTests(unittest.TestCase):
             line = handoff.exits_line(name)
             for event, target in sorted(exits.items()):
                 self.assertIn("%s=%s" % (event, target), line, name)
-        rc, out = run(["next", "--self", "z-awesome-gamedev", "--event", "implement"])
+        rc, out = run(["next", "--self", "z-game-dev-router", "--event", "implement"])
         self.assertEqual(rc, 0)
         self.assertIn("HANDOFF z-dev-team", out)
         self.assertIn("RESULT next action=handoff name=z-dev-team", out)
@@ -1776,9 +1776,9 @@ class SiblingRouteTests(unittest.TestCase):
             "From: z-brainstorming,z-dev-team\nmake a platformer game")
         self.assertIn("STOP cap", out)
         _rc, out = run(
-            ["call", "--self", "z-awesome-gamedev", "--to", "z-find-skills"],
+            ["call", "--self", "z-game-dev-router", "--to", "z-find-skills"],
             "From: z-find-skills\n")
-        self.assertIn("STAY z-awesome-gamedev", out)
+        self.assertIn("STAY z-game-dev-router", out)
         self.assertIn("already in this chain", out)
 
 

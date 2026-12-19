@@ -1,404 +1,404 @@
 {
-  "z-agentic": {
-    "slug": "z-agentic",
+  "z-ui-agentic": {
+    "slug": "z-ui-agentic",
     "name": "Agentic",
-    "skillPath": "skills/z-agentic/SKILL.md",
-    "designPath": "skills/z-agentic/DESIGN.md"
+    "skillPath": "skills/z-ui-agentic/SKILL.md",
+    "designPath": "skills/z-ui-agentic/DESIGN.md"
   },
-  "z-artistic": {
-    "slug": "z-artistic",
+  "z-ui-artistic": {
+    "slug": "z-ui-artistic",
     "name": "Artistic",
-    "skillPath": "skills/z-artistic/SKILL.md",
-    "designPath": "skills/z-artistic/DESIGN.md"
+    "skillPath": "skills/z-ui-artistic/SKILL.md",
+    "designPath": "skills/z-ui-artistic/DESIGN.md"
   },
-  "z-bold": {
-    "slug": "z-bold",
+  "z-ui-bold": {
+    "slug": "z-ui-bold",
     "name": "Bold",
-    "skillPath": "skills/z-bold/SKILL.md",
-    "designPath": "skills/z-bold/DESIGN.md"
+    "skillPath": "skills/z-ui-bold/SKILL.md",
+    "designPath": "skills/z-ui-bold/DESIGN.md"
   },
-  "z-brutalism": {
-    "slug": "z-brutalism",
+  "z-ui-brutalism": {
+    "slug": "z-ui-brutalism",
     "name": "Brutalism",
-    "skillPath": "skills/z-brutalism/SKILL.md",
-    "designPath": "skills/z-brutalism/DESIGN.md"
+    "skillPath": "skills/z-ui-brutalism/SKILL.md",
+    "designPath": "skills/z-ui-brutalism/DESIGN.md"
   },
-  "z-cafe": {
-    "slug": "z-cafe",
+  "z-ui-cafe": {
+    "slug": "z-ui-cafe",
     "name": "Cafe",
-    "skillPath": "skills/z-cafe/SKILL.md",
-    "designPath": "skills/z-cafe/DESIGN.md"
+    "skillPath": "skills/z-ui-cafe/SKILL.md",
+    "designPath": "skills/z-ui-cafe/DESIGN.md"
   },
-  "z-claymorphism": {
-    "slug": "z-claymorphism",
+  "z-ui-claymorphism": {
+    "slug": "z-ui-claymorphism",
     "name": "Claymorphism",
-    "skillPath": "skills/z-claymorphism/SKILL.md",
-    "designPath": "skills/z-claymorphism/DESIGN.md"
+    "skillPath": "skills/z-ui-claymorphism/SKILL.md",
+    "designPath": "skills/z-ui-claymorphism/DESIGN.md"
   },
-  "z-clean": {
-    "slug": "z-clean",
+  "z-ui-clean": {
+    "slug": "z-ui-clean",
     "name": "Clean",
-    "skillPath": "skills/z-clean/SKILL.md",
-    "designPath": "skills/z-clean/DESIGN.md"
+    "skillPath": "skills/z-ui-clean/SKILL.md",
+    "designPath": "skills/z-ui-clean/DESIGN.md"
   },
-  "z-colorful": {
-    "slug": "z-colorful",
+  "z-ui-colorful": {
+    "slug": "z-ui-colorful",
     "name": "Colorful",
-    "skillPath": "skills/z-colorful/SKILL.md",
-    "designPath": "skills/z-colorful/DESIGN.md"
+    "skillPath": "skills/z-ui-colorful/SKILL.md",
+    "designPath": "skills/z-ui-colorful/DESIGN.md"
   },
-  "z-contemporary": {
-    "slug": "z-contemporary",
+  "z-ui-contemporary": {
+    "slug": "z-ui-contemporary",
     "name": "Contemporary",
-    "skillPath": "skills/z-contemporary/SKILL.md",
-    "designPath": "skills/z-contemporary/DESIGN.md"
+    "skillPath": "skills/z-ui-contemporary/SKILL.md",
+    "designPath": "skills/z-ui-contemporary/DESIGN.md"
   },
-  "z-corporate": {
-    "slug": "z-corporate",
+  "z-ui-corporate": {
+    "slug": "z-ui-corporate",
     "name": "Corporate",
-    "skillPath": "skills/z-corporate/SKILL.md",
-    "designPath": "skills/z-corporate/DESIGN.md"
+    "skillPath": "skills/z-ui-corporate/SKILL.md",
+    "designPath": "skills/z-ui-corporate/DESIGN.md"
   },
-  "z-cosmic": {
-    "slug": "z-cosmic",
+  "z-ui-cosmic": {
+    "slug": "z-ui-cosmic",
     "name": "Cosmic",
-    "skillPath": "skills/z-cosmic/SKILL.md",
-    "designPath": "skills/z-cosmic/DESIGN.md"
+    "skillPath": "skills/z-ui-cosmic/SKILL.md",
+    "designPath": "skills/z-ui-cosmic/DESIGN.md"
   },
-  "z-creative": {
-    "slug": "z-creative",
+  "z-ui-creative": {
+    "slug": "z-ui-creative",
     "name": "Creative",
-    "skillPath": "skills/z-creative/SKILL.md",
-    "designPath": "skills/z-creative/DESIGN.md"
+    "skillPath": "skills/z-ui-creative/SKILL.md",
+    "designPath": "skills/z-ui-creative/DESIGN.md"
   },
-  "z-dithered": {
-    "slug": "z-dithered",
+  "z-ui-dithered": {
+    "slug": "z-ui-dithered",
     "name": "Dithered",
-    "skillPath": "skills/z-dithered/SKILL.md",
-    "designPath": "skills/z-dithered/DESIGN.md"
+    "skillPath": "skills/z-ui-dithered/SKILL.md",
+    "designPath": "skills/z-ui-dithered/DESIGN.md"
   },
-  "z-doodle": {
-    "slug": "z-doodle",
+  "z-ui-doodle": {
+    "slug": "z-ui-doodle",
     "name": "Doodle",
-    "skillPath": "skills/z-doodle/SKILL.md",
-    "designPath": "skills/z-doodle/DESIGN.md"
+    "skillPath": "skills/z-ui-doodle/SKILL.md",
+    "designPath": "skills/z-ui-doodle/DESIGN.md"
   },
-  "z-dramatic": {
-    "slug": "z-dramatic",
+  "z-ui-dramatic": {
+    "slug": "z-ui-dramatic",
     "name": "Dramatic",
-    "skillPath": "skills/z-dramatic/SKILL.md",
-    "designPath": "skills/z-dramatic/DESIGN.md"
+    "skillPath": "skills/z-ui-dramatic/SKILL.md",
+    "designPath": "skills/z-ui-dramatic/DESIGN.md"
   },
-  "z-editorial": {
-    "slug": "z-editorial",
+  "z-ui-editorial": {
+    "slug": "z-ui-editorial",
     "name": "Editorial",
-    "skillPath": "skills/z-editorial/SKILL.md",
-    "designPath": "skills/z-editorial/DESIGN.md"
+    "skillPath": "skills/z-ui-editorial/SKILL.md",
+    "designPath": "skills/z-ui-editorial/DESIGN.md"
   },
-  "z-square": {
-    "slug": "z-square",
+  "z-ui-square": {
+    "slug": "z-ui-square",
     "name": "Square",
-    "skillPath": "skills/z-square/SKILL.md",
-    "designPath": "skills/z-square/DESIGN.md"
+    "skillPath": "skills/z-ui-square/SKILL.md",
+    "designPath": "skills/z-ui-square/DESIGN.md"
   },
-  "z-pulse": {
-    "slug": "z-pulse",
+  "z-ui-pulse": {
+    "slug": "z-ui-pulse",
     "name": "Pulse",
-    "skillPath": "skills/z-pulse/SKILL.md",
-    "designPath": "skills/z-pulse/DESIGN.md"
+    "skillPath": "skills/z-ui-pulse/SKILL.md",
+    "designPath": "skills/z-ui-pulse/DESIGN.md"
   },
-  "z-stitch": {
-    "slug": "z-stitch",
+  "z-ui-stitch": {
+    "slug": "z-ui-stitch",
     "name": "Stitch",
-    "skillPath": "skills/z-stitch/SKILL.md",
-    "designPath": "skills/z-stitch/DESIGN.md"
+    "skillPath": "skills/z-ui-stitch/SKILL.md",
+    "designPath": "skills/z-ui-stitch/DESIGN.md"
   },
-  "z-expressive": {
-    "slug": "z-expressive",
+  "z-ui-expressive": {
+    "slug": "z-ui-expressive",
     "name": "Expressive",
-    "skillPath": "skills/z-expressive/SKILL.md",
-    "designPath": "skills/z-expressive/DESIGN.md"
+    "skillPath": "skills/z-ui-expressive/SKILL.md",
+    "designPath": "skills/z-ui-expressive/DESIGN.md"
   },
-  "z-fantasy": {
-    "slug": "z-fantasy",
+  "z-ui-fantasy": {
+    "slug": "z-ui-fantasy",
     "name": "Fantasy",
-    "skillPath": "skills/z-fantasy/SKILL.md",
-    "designPath": "skills/z-fantasy/DESIGN.md"
+    "skillPath": "skills/z-ui-fantasy/SKILL.md",
+    "designPath": "skills/z-ui-fantasy/DESIGN.md"
   },
-  "z-flat": {
-    "slug": "z-flat",
+  "z-ui-flat": {
+    "slug": "z-ui-flat",
     "name": "Flat",
-    "skillPath": "skills/z-flat/SKILL.md",
-    "designPath": "skills/z-flat/DESIGN.md"
+    "skillPath": "skills/z-ui-flat/SKILL.md",
+    "designPath": "skills/z-ui-flat/DESIGN.md"
   },
-  "z-friendly": {
-    "slug": "z-friendly",
+  "z-ui-friendly": {
+    "slug": "z-ui-friendly",
     "name": "Friendly",
-    "skillPath": "skills/z-friendly/SKILL.md",
-    "designPath": "skills/z-friendly/DESIGN.md"
+    "skillPath": "skills/z-ui-friendly/SKILL.md",
+    "designPath": "skills/z-ui-friendly/DESIGN.md"
   },
-  "z-futuristic": {
-    "slug": "z-futuristic",
+  "z-ui-futuristic": {
+    "slug": "z-ui-futuristic",
     "name": "Futuristic",
-    "skillPath": "skills/z-futuristic/SKILL.md",
-    "designPath": "skills/z-futuristic/DESIGN.md"
+    "skillPath": "skills/z-ui-futuristic/SKILL.md",
+    "designPath": "skills/z-ui-futuristic/DESIGN.md"
   },
-  "z-glassmorphism": {
-    "slug": "z-glassmorphism",
+  "z-ui-glassmorphism": {
+    "slug": "z-ui-glassmorphism",
     "name": "Glassmorphism",
-    "skillPath": "skills/z-glassmorphism/SKILL.md",
-    "designPath": "skills/z-glassmorphism/DESIGN.md"
+    "skillPath": "skills/z-ui-glassmorphism/SKILL.md",
+    "designPath": "skills/z-ui-glassmorphism/DESIGN.md"
   },
-  "z-gradient": {
-    "slug": "z-gradient",
+  "z-ui-gradient": {
+    "slug": "z-ui-gradient",
     "name": "Gradient",
-    "skillPath": "skills/z-gradient/SKILL.md",
-    "designPath": "skills/z-gradient/DESIGN.md"
+    "skillPath": "skills/z-ui-gradient/SKILL.md",
+    "designPath": "skills/z-ui-gradient/DESIGN.md"
   },
-  "z-power": {
-    "slug": "z-power",
+  "z-ui-power": {
+    "slug": "z-ui-power",
     "name": "Power",
-    "skillPath": "skills/z-power/SKILL.md",
-    "designPath": "skills/z-power/DESIGN.md"
+    "skillPath": "skills/z-ui-power/SKILL.md",
+    "designPath": "skills/z-ui-power/DESIGN.md"
   },
-  "z-material": {
-    "slug": "z-material",
+  "z-ui-material": {
+    "slug": "z-ui-material",
     "name": "Material",
-    "skillPath": "skills/z-material/SKILL.md",
-    "designPath": "skills/z-material/DESIGN.md"
+    "skillPath": "skills/z-ui-material/SKILL.md",
+    "designPath": "skills/z-ui-material/DESIGN.md"
   },
-  "z-minimal": {
-    "slug": "z-minimal",
+  "z-ui-minimal": {
+    "slug": "z-ui-minimal",
     "name": "Minimal",
-    "skillPath": "skills/z-minimal/SKILL.md",
-    "designPath": "skills/z-minimal/DESIGN.md"
+    "skillPath": "skills/z-ui-minimal/SKILL.md",
+    "designPath": "skills/z-ui-minimal/DESIGN.md"
   },
-  "z-modern": {
-    "slug": "z-modern",
+  "z-ui-modern": {
+    "slug": "z-ui-modern",
     "name": "Modern",
-    "skillPath": "skills/z-modern/SKILL.md",
-    "designPath": "skills/z-modern/DESIGN.md"
+    "skillPath": "skills/z-ui-modern/SKILL.md",
+    "designPath": "skills/z-ui-modern/DESIGN.md"
   },
-  "z-mono": {
-    "slug": "z-mono",
+  "z-ui-mono": {
+    "slug": "z-ui-mono",
     "name": "Mono",
-    "skillPath": "skills/z-mono/SKILL.md",
-    "designPath": "skills/z-mono/DESIGN.md"
+    "skillPath": "skills/z-ui-mono/SKILL.md",
+    "designPath": "skills/z-ui-mono/DESIGN.md"
   },
-  "z-neobrutalism": {
-    "slug": "z-neobrutalism",
+  "z-ui-neobrutalism": {
+    "slug": "z-ui-neobrutalism",
     "name": "Neobrutalism",
-    "skillPath": "skills/z-neobrutalism/SKILL.md",
-    "designPath": "skills/z-neobrutalism/DESIGN.md"
+    "skillPath": "skills/z-ui-neobrutalism/SKILL.md",
+    "designPath": "skills/z-ui-neobrutalism/DESIGN.md"
   },
-  "z-neon": {
-    "slug": "z-neon",
+  "z-ui-neon": {
+    "slug": "z-ui-neon",
     "name": "Neon",
-    "skillPath": "skills/z-neon/SKILL.md",
-    "designPath": "skills/z-neon/DESIGN.md"
+    "skillPath": "skills/z-ui-neon/SKILL.md",
+    "designPath": "skills/z-ui-neon/DESIGN.md"
   },
-  "z-neumorphism": {
-    "slug": "z-neumorphism",
+  "z-ui-neumorphism": {
+    "slug": "z-ui-neumorphism",
     "name": "Neumorphism",
-    "skillPath": "skills/z-neumorphism/SKILL.md",
-    "designPath": "skills/z-neumorphism/DESIGN.md"
+    "skillPath": "skills/z-ui-neumorphism/SKILL.md",
+    "designPath": "skills/z-ui-neumorphism/DESIGN.md"
   },
-  "z-pacman": {
-    "slug": "z-pacman",
+  "z-ui-pacman": {
+    "slug": "z-ui-pacman",
     "name": "Pacman",
-    "skillPath": "skills/z-pacman/SKILL.md",
-    "designPath": "skills/z-pacman/DESIGN.md"
+    "skillPath": "skills/z-ui-pacman/SKILL.md",
+    "designPath": "skills/z-ui-pacman/DESIGN.md"
   },
-  "z-paper": {
-    "slug": "z-paper",
+  "z-ui-paper": {
+    "slug": "z-ui-paper",
     "name": "Paper",
-    "skillPath": "skills/z-paper/SKILL.md",
-    "designPath": "skills/z-paper/DESIGN.md"
+    "skillPath": "skills/z-ui-paper/SKILL.md",
+    "designPath": "skills/z-ui-paper/DESIGN.md"
   },
-  "z-perspective": {
-    "slug": "z-perspective",
+  "z-ui-perspective": {
+    "slug": "z-ui-perspective",
     "name": "Perspective",
-    "skillPath": "skills/z-perspective/SKILL.md",
-    "designPath": "skills/z-perspective/DESIGN.md"
+    "skillPath": "skills/z-ui-perspective/SKILL.md",
+    "designPath": "skills/z-ui-perspective/DESIGN.md"
   },
-  "z-premium": {
-    "slug": "z-premium",
+  "z-ui-premium": {
+    "slug": "z-ui-premium",
     "name": "Premium",
-    "skillPath": "skills/z-premium/SKILL.md",
-    "designPath": "skills/z-premium/DESIGN.md"
+    "skillPath": "skills/z-ui-premium/SKILL.md",
+    "designPath": "skills/z-ui-premium/DESIGN.md"
   },
-  "z-professional": {
-    "slug": "z-professional",
+  "z-ui-professional": {
+    "slug": "z-ui-professional",
     "name": "Professional",
-    "skillPath": "skills/z-professional/SKILL.md",
-    "designPath": "skills/z-professional/DESIGN.md"
+    "skillPath": "skills/z-ui-professional/SKILL.md",
+    "designPath": "skills/z-ui-professional/DESIGN.md"
   },
-  "z-basic": {
-    "slug": "z-basic",
+  "z-ui-basic": {
+    "slug": "z-ui-basic",
     "name": "Basic",
-    "skillPath": "skills/z-basic/SKILL.md",
-    "designPath": "skills/z-basic/DESIGN.md"
+    "skillPath": "skills/z-ui-basic/SKILL.md",
+    "designPath": "skills/z-ui-basic/DESIGN.md"
   },
-  "z-refined": {
-    "slug": "z-refined",
+  "z-ui-refined": {
+    "slug": "z-ui-refined",
     "name": "Refined",
-    "skillPath": "skills/z-refined/SKILL.md",
-    "designPath": "skills/z-refined/DESIGN.md"
+    "skillPath": "skills/z-ui-refined/SKILL.md",
+    "designPath": "skills/z-ui-refined/DESIGN.md"
   },
-  "z-retro": {
-    "slug": "z-retro",
+  "z-ui-retro": {
+    "slug": "z-ui-retro",
     "name": "Retro",
-    "skillPath": "skills/z-retro/SKILL.md",
-    "designPath": "skills/z-retro/DESIGN.md"
+    "skillPath": "skills/z-ui-retro/SKILL.md",
+    "designPath": "skills/z-ui-retro/DESIGN.md"
   },
-  "z-shadcn": {
-    "slug": "z-shadcn",
+  "z-ui-shadcn": {
+    "slug": "z-ui-shadcn",
     "name": "Shadcn",
-    "skillPath": "skills/z-shadcn/SKILL.md",
-    "designPath": "skills/z-shadcn/DESIGN.md"
+    "skillPath": "skills/z-ui-shadcn/SKILL.md",
+    "designPath": "skills/z-ui-shadcn/DESIGN.md"
   },
-  "z-geometric": {
-    "slug": "z-geometric",
+  "z-ui-geometric": {
+    "slug": "z-ui-geometric",
     "name": "Geometric",
-    "skillPath": "skills/z-geometric/SKILL.md",
-    "designPath": "skills/z-geometric/DESIGN.md"
+    "skillPath": "skills/z-ui-geometric/SKILL.md",
+    "designPath": "skills/z-ui-geometric/DESIGN.md"
   },
-  "z-skeumorphism": {
-    "slug": "z-skeumorphism",
+  "z-ui-skeumorphism": {
+    "slug": "z-ui-skeumorphism",
     "name": "Skeumorphism",
-    "skillPath": "skills/z-skeumorphism/SKILL.md",
-    "designPath": "skills/z-skeumorphism/DESIGN.md"
+    "skillPath": "skills/z-ui-skeumorphism/SKILL.md",
+    "designPath": "skills/z-ui-skeumorphism/DESIGN.md"
   },
-  "z-sleek": {
-    "slug": "z-sleek",
+  "z-ui-sleek": {
+    "slug": "z-ui-sleek",
     "name": "Sleek",
-    "skillPath": "skills/z-sleek/SKILL.md",
-    "designPath": "skills/z-sleek/DESIGN.md"
+    "skillPath": "skills/z-ui-sleek/SKILL.md",
+    "designPath": "skills/z-ui-sleek/DESIGN.md"
   },
-  "z-spacious": {
-    "slug": "z-spacious",
+  "z-ui-spacious": {
+    "slug": "z-ui-spacious",
     "name": "Spacious",
-    "skillPath": "skills/z-spacious/SKILL.md",
-    "designPath": "skills/z-spacious/DESIGN.md"
+    "skillPath": "skills/z-ui-spacious/SKILL.md",
+    "designPath": "skills/z-ui-spacious/DESIGN.md"
   },
-  "z-storytelling": {
-    "slug": "z-storytelling",
+  "z-ui-storytelling": {
+    "slug": "z-ui-storytelling",
     "name": "Storytelling",
-    "skillPath": "skills/z-storytelling/SKILL.md",
-    "designPath": "skills/z-storytelling/DESIGN.md"
+    "skillPath": "skills/z-ui-storytelling/SKILL.md",
+    "designPath": "skills/z-ui-storytelling/DESIGN.md"
   },
-  "z-tetris": {
-    "slug": "z-tetris",
+  "z-ui-tetris": {
+    "slug": "z-ui-tetris",
     "name": "Tetris",
-    "skillPath": "skills/z-tetris/SKILL.md",
-    "designPath": "skills/z-tetris/DESIGN.md"
+    "skillPath": "skills/z-ui-tetris/SKILL.md",
+    "designPath": "skills/z-ui-tetris/DESIGN.md"
   },
-  "z-vibrant": {
-    "slug": "z-vibrant",
+  "z-ui-vibrant": {
+    "slug": "z-ui-vibrant",
     "name": "Vibrant",
-    "skillPath": "skills/z-vibrant/SKILL.md",
-    "designPath": "skills/z-vibrant/DESIGN.md"
+    "skillPath": "skills/z-ui-vibrant/SKILL.md",
+    "designPath": "skills/z-ui-vibrant/DESIGN.md"
   },
-  "z-vintage": {
-    "slug": "z-vintage",
+  "z-ui-vintage": {
+    "slug": "z-ui-vintage",
     "name": "Vintage",
-    "skillPath": "skills/z-vintage/SKILL.md",
-    "designPath": "skills/z-vintage/DESIGN.md"
+    "skillPath": "skills/z-ui-vintage/SKILL.md",
+    "designPath": "skills/z-ui-vintage/DESIGN.md"
   },
-  "z-levels": {
-    "slug": "z-levels",
+  "z-ui-levels": {
+    "slug": "z-ui-levels",
     "name": "Levels",
-    "skillPath": "skills/z-levels/SKILL.md",
-    "designPath": "skills/z-levels/DESIGN.md"
+    "skillPath": "skills/z-ui-levels/SKILL.md",
+    "designPath": "skills/z-ui-levels/DESIGN.md"
   },
-  "z-bento": {
-    "slug": "z-bento",
+  "z-ui-bento": {
+    "slug": "z-ui-bento",
     "name": "Bento",
-    "skillPath": "skills/z-bento/SKILL.md",
-    "designPath": "skills/z-bento/DESIGN.md"
+    "skillPath": "skills/z-ui-bento/SKILL.md",
+    "designPath": "skills/z-ui-bento/DESIGN.md"
   },
-  "z-lingo": {
-    "slug": "z-lingo",
+  "z-ui-lingo": {
+    "slug": "z-ui-lingo",
     "name": "Lingo",
-    "skillPath": "skills/z-lingo/SKILL.md",
-    "designPath": "skills/z-lingo/DESIGN.md"
+    "skillPath": "skills/z-ui-lingo/SKILL.md",
+    "designPath": "skills/z-ui-lingo/DESIGN.md"
   },
-  "z-enterprise": {
-    "slug": "z-enterprise",
+  "z-ui-enterprise": {
+    "slug": "z-ui-enterprise",
     "name": "Enterprise",
-    "skillPath": "skills/z-enterprise/SKILL.md",
-    "designPath": "skills/z-enterprise/DESIGN.md"
+    "skillPath": "skills/z-ui-enterprise/SKILL.md",
+    "designPath": "skills/z-ui-enterprise/DESIGN.md"
   },
-  "z-roku": {
-    "slug": "z-roku",
+  "z-ui-roku": {
+    "slug": "z-ui-roku",
     "name": "Roku",
-    "skillPath": "skills/z-roku/SKILL.md",
-    "designPath": "skills/z-roku/DESIGN.md"
+    "skillPath": "skills/z-ui-roku/SKILL.md",
+    "designPath": "skills/z-ui-roku/DESIGN.md"
   },
-  "z-ant": {
-    "slug": "z-ant",
+  "z-ui-ant": {
+    "slug": "z-ui-ant",
     "name": "Ant",
-    "skillPath": "skills/z-ant/SKILL.md",
-    "designPath": "skills/z-ant/DESIGN.md"
+    "skillPath": "skills/z-ui-ant/SKILL.md",
+    "designPath": "skills/z-ui-ant/DESIGN.md"
   },
-  "z-claude": {
-    "slug": "z-claude",
+  "z-ui-claude": {
+    "slug": "z-ui-claude",
     "name": "Claude",
-    "skillPath": "skills/z-claude/SKILL.md",
-    "designPath": "skills/z-claude/DESIGN.md"
+    "skillPath": "skills/z-ui-claude/SKILL.md",
+    "designPath": "skills/z-ui-claude/DESIGN.md"
   },
-  "z-codex": {
-    "slug": "z-codex",
+  "z-ui-codex": {
+    "slug": "z-ui-codex",
     "name": "Codex",
-    "skillPath": "skills/z-codex/SKILL.md",
-    "designPath": "skills/z-codex/DESIGN.md"
+    "skillPath": "skills/z-ui-codex/SKILL.md",
+    "designPath": "skills/z-ui-codex/DESIGN.md"
   },
-  "z-fiction": {
-    "slug": "z-fiction",
+  "z-ui-fiction": {
+    "slug": "z-ui-fiction",
     "name": "Fiction",
-    "skillPath": "skills/z-fiction/SKILL.md",
-    "designPath": "skills/z-fiction/DESIGN.md"
+    "skillPath": "skills/z-ui-fiction/SKILL.md",
+    "designPath": "skills/z-ui-fiction/DESIGN.md"
   },
-  "z-immersive": {
-    "slug": "z-immersive",
+  "z-ui-immersive": {
+    "slug": "z-ui-immersive",
     "name": "Immersive",
-    "skillPath": "skills/z-immersive/SKILL.md",
-    "designPath": "skills/z-immersive/DESIGN.md"
+    "skillPath": "skills/z-ui-immersive/SKILL.md",
+    "designPath": "skills/z-ui-immersive/DESIGN.md"
   },
-  "z-impeccable": {
-    "slug": "z-impeccable",
+  "z-ui-impeccable": {
+    "slug": "z-ui-impeccable",
     "name": "Impeccable",
-    "skillPath": "skills/z-impeccable/SKILL.md",
-    "designPath": "skills/z-impeccable/DESIGN.md"
+    "skillPath": "skills/z-ui-impeccable/SKILL.md",
+    "designPath": "skills/z-ui-impeccable/DESIGN.md"
   },
-  "z-matrix": {
-    "slug": "z-matrix",
+  "z-ui-matrix": {
+    "slug": "z-ui-matrix",
     "name": "Matrix",
-    "skillPath": "skills/z-matrix/SKILL.md",
-    "designPath": "skills/z-matrix/DESIGN.md"
+    "skillPath": "skills/z-ui-matrix/SKILL.md",
+    "designPath": "skills/z-ui-matrix/DESIGN.md"
   },
-  "z-riso": {
-    "slug": "z-riso",
+  "z-ui-riso": {
+    "slug": "z-ui-riso",
     "name": "Riso",
-    "skillPath": "skills/z-riso/SKILL.md",
-    "designPath": "skills/z-riso/DESIGN.md"
+    "skillPath": "skills/z-ui-riso/SKILL.md",
+    "designPath": "skills/z-ui-riso/DESIGN.md"
   },
-  "z-sega": {
-    "slug": "z-sega",
+  "z-ui-sega": {
+    "slug": "z-ui-sega",
     "name": "Sega",
-    "skillPath": "skills/z-sega/SKILL.md",
-    "designPath": "skills/z-sega/DESIGN.md"
+    "skillPath": "skills/z-ui-sega/SKILL.md",
+    "designPath": "skills/z-ui-sega/DESIGN.md"
   },
-  "z-sketch": {
-    "slug": "z-sketch",
+  "z-ui-sketch": {
+    "slug": "z-ui-sketch",
     "name": "Sketch",
-    "skillPath": "skills/z-sketch/SKILL.md",
-    "designPath": "skills/z-sketch/DESIGN.md"
+    "skillPath": "skills/z-ui-sketch/SKILL.md",
+    "designPath": "skills/z-ui-sketch/DESIGN.md"
   },
-  "z-terracotta": {
-    "slug": "z-terracotta",
+  "z-ui-terracotta": {
+    "slug": "z-ui-terracotta",
     "name": "Terracotta",
-    "skillPath": "skills/z-terracotta/SKILL.md",
-    "designPath": "skills/z-terracotta/DESIGN.md"
+    "skillPath": "skills/z-ui-terracotta/SKILL.md",
+    "designPath": "skills/z-ui-terracotta/DESIGN.md"
   }
 }

@@ -139,7 +139,10 @@ When a later step is a job this skill does not do, run
 `handoff.py call --self z-brainstorming --to <skill>` and follow `NEXT:`.
 When the task needs what other skills know, run
 `python3 <skill_dir>/scripts/skills.py pick` then `call --to <a,b,c>` with
-the request on stdin: any `z-*` skill, several combined (`skill-lanes.md`).
+the request on stdin: any `z-*` skill in the folder - UI, game design, game
+dev, psychology, Vercel, standalone - several combined. `pick` prints a
+`COMBO:` line naming up to three skills on distinct parts of the request
+(`skill-lanes.md`).
 
 Hand-off guards: routing is not implementation, so R0 stands. At most 3
 skills; the script enforces the cap and a cycle. Subagents never run
@@ -385,12 +388,15 @@ Any other sibling agent: run
 `handoff.py agents` lists both kinds. Do not reconstruct the list from memory.
 Sibling agent not installed → `z-explorer`, or the main thread runs the one command.
 
-**Skill lanes** — any `z-*` skill, several combined. Run
-`python3 <skill_dir>/scripts/skills.py pick`, keep 1-3 candidates on
-distinct questions, then `call --to <a,b,c>` with the request on stdin:
-one block per skill, a lane brief per `lens` skill, the hand-off line per
-`engine` skill. Under SLOW or PACE full one `Agent` call per brief, all in
-ONE message; the other paces are rows in `skill-lanes.md`. Protocol there.
+**Skill lanes** — any `z-*` skill in the folder, several combined. Run
+`python3 <skill_dir>/scripts/skills.py pick`: its `COMBO:` line names up to
+three skills on distinct parts of the request across the UI, game-design,
+game-dev, psychology, Vercel and standalone families; keep that combo or
+adjust it from `CANDIDATE` when a `why` repeats another part, then
+`call --to <a,b,c>` with the request on stdin: one block per skill, a lane
+brief per `lens` skill, the hand-off line per `engine` skill. Under SLOW or
+PACE full one `Agent` call per brief, all in ONE message; the other paces
+are rows in `skill-lanes.md`. Protocol there.
 
 **Merge:** scratch-list the `path:line` facts and cited claims, after
 `check.py` has run on them (R14). Conflicts → one direct check next round. Every UNKNOWN or UNVERIFIED

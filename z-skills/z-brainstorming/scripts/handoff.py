@@ -59,8 +59,8 @@ SKILLS = (
     "z-dev-team",
     "z-brainstorming",
     "z-find-skills",
-    "z-frontend-design",
-    "z-awesome-gamedev",
+    "z-ui-frontend-design",
+    "z-game-dev-router",
     "z-video-shotcraft",
     "z-viral-video-studio",
     "z-ui-ux-pro-max",
@@ -179,14 +179,14 @@ ROUTE_RULES = (
     ("z-find-skills", re.compile(
         r"\b(?:find|install|add|them|tim) (?:a |the |mot )?skills?\b"
         r"|\bskill (?:cho|for) \w+")),
-    ("z-frontend-design", re.compile(
+    ("z-ui-frontend-design", re.compile(
         r"\b(?:ui|visual|frontend) design\b|\bmake the ui\b|\bui look\b"
         r"|\bthiet ke giao dien\b|\bgiao dien\b")),
     ("z-ui-ux-pro-max", re.compile(
         r"\bdesign systems?\b|\bux (?:audit|guidelines?|review)\b|\bui ux\b"
         r"|\btypography\b|\bfont pairings?\b|\bcolor palettes?\b"
         r"|\bresponsive layout\b|\baccessib\w+\b|he thong thiet ke")),
-    ("z-awesome-gamedev", re.compile(
+    ("z-game-dev-router", re.compile(
         r"\b(?:make|build|create|lam|choi) (?:a |an |mot )?(?:[\w-]+ )?games?\b"
         r"|\bgames? dev(?:elopment)?\b|\bplatformer\b|\bshader\b|\bsprite\b"
         r"|\bgameplay\b|\bnpc\b")),
@@ -212,9 +212,9 @@ BECAUSE = {
     "z-requirements-code-audit": "the request asks whether the code matches a spec",
     "z-doc-generator": "the request asks for documentation of existing code",
     "z-find-skills": "the request asks to find or install a skill",
-    "z-frontend-design": "the request is a UI or visual design change",
+    "z-ui-frontend-design": "the request is a UI or visual design change",
     "z-ui-ux-pro-max": "the request is UI/UX system work: design systems, typography, accessibility, or ux review",
-    "z-awesome-gamedev": "the request is game development work",
+    "z-game-dev-router": "the request is game development work",
     "z-video-shotcraft": "the request is a product promo video",
     "z-viral-video-studio": "the request is a viral short video",
     "z-git-diff-summary": "the request asks for a branch summary or a commit message",
@@ -242,9 +242,9 @@ EXITS = {
         ("bounded-large", "z-dev-team", "the approved change needs more than 3 files or parallel slices"),
         ("commit-message", "z-git-diff-summary", "the user wants a commit or PR message"),
         ("find-skill", "z-find-skills", "the user wants to find or install a sibling skill"),
-        ("ui-design", "z-frontend-design", "the request is a UI or visual design pass"),
+        ("ui-design", "z-ui-frontend-design", "the request is a UI or visual design pass"),
         ("ui-ux", "z-ui-ux-pro-max", "the request is UI/UX system work"),
-        ("game-dev", "z-awesome-gamedev", "the request is game development work"),
+        ("game-dev", "z-game-dev-router", "the request is game development work"),
         ("product-video", "z-video-shotcraft", "the request is a product promo video"),
         ("viral-video", "z-viral-video-studio", "the request is a viral short video"),
     ),
@@ -284,7 +284,7 @@ EXITS = {
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
         ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
     ),
-    "z-frontend-design": (
+    "z-ui-frontend-design": (
         ("design", "z-brainstorming", "the approach is not settled"),
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
         ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
@@ -294,7 +294,7 @@ EXITS = {
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
         ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
     ),
-    "z-awesome-gamedev": (
+    "z-game-dev-router": (
         ("design", "z-brainstorming", "the approach is not settled"),
         ("implement", "z-dev-team", "the design is settled and the work is implementation"),
         ("bug", "z-systematic-debugging", "the failure is a defect to root-cause"),
@@ -322,8 +322,8 @@ RING = (
     "z-systematic-debugging",
     "z-writing-plans",
     "z-find-skills",
-    "z-frontend-design",
-    "z-awesome-gamedev",
+    "z-ui-frontend-design",
+    "z-game-dev-router",
     "z-video-shotcraft",
     "z-viral-video-studio",
     "z-ui-ux-pro-max",

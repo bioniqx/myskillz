@@ -1,9 +1,12 @@
 # Skill lanes - any z-* skill, several at once
 
-z-brainstorming reaches every `z-*` skill installed next to it: the 13
-hand-off siblings in `siblings.md` and every style, framework, motion and
-guideline skill in the same folder. `scripts/skills.py` is the binding copy
-for choosing and calling them: run it, never pick a skill from memory.
+z-brainstorming reaches every `z-*` skill in the folder it is installed in:
+the hand-off siblings in `siblings.md` and every lens skill in the purpose
+families - `z-ui-*` (visual styles, design systems, motion, GSAP, review and
+repair), `z-game-design-*`, `z-game-dev-*`, `z-psychology-*`, `z-vercel-*` -
+plus the standalone writing, docs, teaching and language skills.
+`scripts/skills.py` is the binding copy for choosing and calling them: run
+it, never pick a skill from memory.
 
 Load gate (R9): read this file when the request names another skill, or the
 task touches a domain a sibling owns (a style, a framework, a platform). A
@@ -42,13 +45,14 @@ frontmatter may add one line `KEYWORDS: <English terms>`. Both commands
 exit 0, except a usage error (exit 2).
 
 ```bash
-# 1. shortlist: candidates with score, kind and the tokens that matched
+# 1. shortlist: candidates with score, kind and the tokens that matched;
+#    COMBO is the suggested 1-3 skill call on distinct parts of the request
 python3 "$S" pick --max 6 <<'EOF'
 <the user request>
 EOF
 
 # 2. call: one block per skill, waves at the lane cap
-python3 "$S" call --to z-neobrutalism,z-web-design-guidelines <<'EOF'
+python3 "$S" call --to z-ui-neobrutalism,z-ui-web-guidelines <<'EOF'
 <the user request>
 EOF
 ```
@@ -61,9 +65,10 @@ it. `--root DIR` points at another skills folder.
 1. Call skills only where their rules change the design or the build: the
    user named one, the path is Architectural and a sibling owns part of it,
    or the request names a style or framework that has a skill.
-2. Take them from `CANDIDATE`, or name any skill the catalog printed. `call`
-   takes `z-name`, the short `name`, or `/z-name`/`$z-name` and resolves it
-   to the catalog name. One that is not there fails with `NEAR:` suggestions.
+2. Take them from `COMBO` or `CANDIDATE`, or name any skill the catalog
+   printed. `call` takes `z-name`, the short `name`, or `/z-name`/`$z-name`
+   and resolves it to the catalog name. One that is not there fails with
+   `NEAR:` suggestions.
 3. One skill per distinct question. Two skills on one question are a second
    copy of one lane (R8). Default 1-3 skills; the rest wait for the next
    wave.
@@ -73,29 +78,48 @@ it. `--root DIR` points at another skills folder.
 ## Combine
 
 Several skills can answer one request, each on its own question. Run `pick`
-once on the request, keep 1-3 candidates whose `why` matches a different
-part of it, then `call --to a,b,c` once with the same request on stdin.
-Never put two skills on the same question (R8), and never load several
-skill bodies on the main thread: each LENS block gets its own lane, context
-path or Read (Run the calls).
+once on the request. Its `COMBO:` line names up to three skills whose matched
+tokens cover different parts of the request, preferring specific tokens over
+generic words (`page`, `menu`, `style`); the first is the leader. Check each
+named skill's `why` and the `CANDIDATE` lines, drop a repeat question or a
+wrong fit, add one the request names, then run `call --to a,b,c` once with
+the same request on stdin. A combo of one is valid when one skill covers the
+request. Never put two skills on the same question (R8), and never load
+several skill bodies on the main thread: each LENS block gets its own lane,
+context path or Read (Run the calls).
 
-The folder's UI and motion family layers like this:
+The folder is grouped into purpose families. Each family layers like this:
 
-- Discovery: `z-ui-research`, `z-prototype`, `z-ask-emil` (the router).
-- Build: `z-animate`, `z-choreograph`, `z-gestures`, `z-animate-expo`,
-  `z-ask-sonner`, `z-pick-ui-library`, `z-mobile-native`; GSAP:
-  `z-gsap-core`, `z-gsap-timeline`, `z-gsap-scrolltrigger`, `z-gsap-plugins`,
-  `z-gsap-utils`, `z-gsap-react`, `z-gsap-frameworks`, `z-gsap-performance`.
-- Review and repair: `z-review-animations`, `z-improve-animations`,
-  `z-find-animation-opportunities`, `z-remove-animations`,
-  `z-animation-performance`, `z-interrupt-ui`, `z-fix-layout-shift`,
-  `z-break-ui`.
-- References and standalone: `z-emil-design-eng`, `z-apple-design`,
-  `z-animation-vocabulary`, `z-write-swift`.
+- UI and motion (`z-ui-*`): Discovery `z-ui-research`, `z-ui-prototype`,
+  `z-ui-ask-emil` (the router). Build `z-ui-animate`, `z-ui-choreograph`,
+  `z-ui-gestures`, `z-ui-animate-expo`, `z-ui-ask-sonner`,
+  `z-ui-pick-library`, `z-ui-mobile-native`; GSAP `z-ui-gsap-core`,
+  `z-ui-gsap-timeline`, `z-ui-gsap-scrolltrigger`, `z-ui-gsap-plugins`,
+  `z-ui-gsap-utils`, `z-ui-gsap-react`, `z-ui-gsap-frameworks`,
+  `z-ui-gsap-performance`. Review and repair `z-ui-review-animations`,
+  `z-ui-improve-animations`, `z-ui-find-animation-opportunities`,
+  `z-ui-remove-animations`, `z-ui-animation-performance`, `z-ui-interrupt`,
+  `z-ui-fix-layout-shift`, `z-ui-break-test`. References
+  `z-ui-emil-design-eng`, `z-ui-apple-design`, `z-ui-animation-vocabulary`.
+  Visual styles and design systems are one skill each (`z-ui-brutalism`,
+  `z-ui-shadcn`, `z-ui-material`, `z-ui-apple-design`, ...).
+- Game design (`z-game-design-*`): design audits, extractors, builders and
+  lenses (attribution, Bartle, Fogg, flow, FTUE, leaderboard, peak-end,
+  player motivation, ...), plus `z-game-design-red-team-audit` and
+  `z-game-design-emotional-moodboard`.
+- Game dev (`z-game-dev-*`): `z-game-dev-router` (engine), first steps,
+  team gap, budget and time estimators.
+- Psychology (`z-psychology-*`): `z-psychology-toolkit` (entry router),
+  `z-psychology-research`, `z-psychology-customer-profiler`,
+  `z-psychology-team-conflict-patterns`.
+- Web platform (`z-vercel-*`): deploy, CLI, React composition, view
+  transitions, best practices, React Native, cost optimization.
+- Standalone: `z-write-swift`, `z-lang-tutor`, `z-teach`; the core workflow
+  skills stay hand-offs in `siblings.md`.
 
-`z-ask-emil`, `z-learn-taste`, `z-pick-ui-library`, `z-prototype` and
-`z-review-animations` are `invoke=user`: `call` runs one only when the
-request itself names it (`$z-review-animations`). An engine skill is a
+`z-ui-ask-emil`, `z-ui-learn-taste`, `z-ui-pick-library`, `z-ui-prototype` and
+`z-ui-review-animations` are `invoke=user`: `call` runs one only when the
+request itself names it (`$z-ui-review-animations`). An engine skill is a
 hand-off, not a lens: run it before or after the lens set, not as a lane.
 
 ## Run the calls
@@ -140,11 +164,12 @@ specific skill. `UNKNOWN` lines become assumptions (R6).
 Request: "Thiet ke landing page cho quan ca phe, phong cach
 neo-brutalism, dung shadcn."
 
-1. `pick` ranks `z-neobrutalism` and `z-shadcn` first (`why=name:...`), then
-   `z-web-design-guidelines`; `z-ui-ux-pro-max` shows `kind=engine`.
-2. `call --to z-neobrutalism,z-shadcn,z-web-design-guidelines` prints three
-   LENS blocks, then `WAVE 1: z-neobrutalism z-shadcn` and
-   `WAVE 2: z-web-design-guidelines` on FAST (cap 2).
+1. `pick` ranks `z-ui-neobrutalism` and `z-ui-shadcn` first (`why=name:...`) and
+   prints `COMBO: z-ui-neobrutalism,z-ui-shadcn,z-ui-design-taste`;
+   `z-ui-ux-pro-max` shows `kind=engine`.
+2. `call --to z-ui-neobrutalism,z-ui-shadcn,z-ui-design-taste` prints three
+   LENS blocks, then `WAVE 1: z-ui-neobrutalism z-ui-shadcn` and
+   `WAVE 2: z-ui-design-taste` on FAST (cap 2).
 3. Wave 1 goes out as two `z-skill-lane` calls in ONE message: the visual
    rules, and the component set. The third launches when a slot frees.
 4. `check.py cites --root ~/.zcode/skills` on the returned FINDINGS; the
@@ -152,9 +177,12 @@ neo-brutalism, dung shadcn."
 
 Combine example: "xay command menu co animation bang GSAP trong React".
 
-1. `pick` ranks `z-gsap-react`, `z-animate`, `z-choreograph`, `z-gsap-core`.
-2. Keep three on different questions: `z-gsap-react` (framework wiring),
-   `z-animate` (one motion decision), `z-choreograph` (the list entrance).
-3. `call --to z-gsap-react,z-animate,z-choreograph` prints three LENS
+1. `pick` ranks `z-ui-gsap-react` first (`why=name:gsap name:react
+   description:animation`) and prints its combo.
+2. When the build also needs them, keep up to three on different questions:
+   `z-ui-gsap-react` (framework wiring), `z-ui-animate` (one motion decision),
+   `z-ui-choreograph` (the list entrance); drop any whose `why` only repeats
+   a token already covered.
+3. `call --to z-ui-gsap-react,z-ui-animate,z-ui-choreograph` prints three LENS
    blocks in the cap's waves; under PACE fast one plan slice lists all
    three `PATH`s in its `context`.

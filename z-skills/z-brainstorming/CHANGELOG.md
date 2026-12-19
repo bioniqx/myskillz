@@ -1,3 +1,25 @@
+# 10.22 (from 10.21) — 2026-12-19: purpose namespaces and combo picks
+
+Every skill in the folder now carries a purpose namespace in its folder and
+frontmatter name: `z-ui-*` for visual styles, design systems, UI research,
+motion and GSAP; `z-game-design-*` and `z-game-dev-*`; `z-psychology-*`;
+`z-vercel-*`; `z-lang-*`; plus the core workflow names that already state
+their purpose. The 66 skills that had no `z-` prefix in the folder are
+included, so `scripts/skills.py` catalogs all 191 siblings beside itself.
+
+- `scripts/skills.py pick` prints a `COMBO:` line: up to three skills whose
+  matched request tokens cover different parts of the request. The first
+  candidate leads; each next one is chosen by the marginal weight of its
+  still-uncovered tokens, so a specialist on a rare token beats a
+  generalist whose only new match is a generic word (`page`, `menu`,
+  `style`, ...). A user-only skill joins only when the request names it.
+- `skill-lanes.md` documents the purpose families, the combo line, and how
+  to adjust a combo from `CANDIDATE`; `siblings.md` states that all other
+  families are lenses called through skill lanes.
+- Tests cover the combo line, generic-token filtering, user-only skipping,
+  that every top-level z-* skill in the real folder is cataloged, and a
+  multi-domain request combining skills across families.
+
 # 10.21 (from 10.20) — 2026-12-19: every skill in the folder is callable
 
 The 31 UI, motion and GSAP skills that sat beside z-brainstorming without

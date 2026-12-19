@@ -82,7 +82,7 @@ def nearest_skill_root(path):
     """The nearest enclosing directory of `path` that holds a SKILL.md.
 
     A top-level skill file resolves against the top-level skill dir, exactly
-    as before; a nested sub-skill (z-awesome-gamedev/skills/<engine>/z-.../)
+    as before; a nested sub-skill (z-game-dev-router/skills/<engine>/z-.../)
     resolves its own relative paths from its own SKILL.md directory.
     """
     start = os.path.dirname(os.path.abspath(path))

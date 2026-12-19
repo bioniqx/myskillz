@@ -274,7 +274,7 @@ class InstallHermesTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.home), ["tree"])
 
     def test_nested_skill_md_duplicate_is_rejected(self):
-        # z-awesome-gamedev ships nested SKILL.md files and Hermes discovers them as
+        # z-game-dev-router ships nested SKILL.md files and Hermes discovers them as
         # standalone skills, so a nested name colliding with a top-level one makes the
         # bare name ambiguous; the root-level z- copy is the one left unloadable.
         copy_root = self.copied_tree()

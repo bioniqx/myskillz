@@ -111,7 +111,7 @@ for _folder in $FOLDERS; do
 done
 
 # WorkBuddy scans the skills root recursively (depth 5), so a skill that bundles its
-# own SKILL.md files (z-awesome-gamedev) exposes those as individual skills too.
+# own SKILL.md files (z-game-dev-router) exposes those as individual skills too.
 nested_n=0
 for folder in $FOLDERS; do
     n=$(find "$SCRIPT_DIR/$folder" -name SKILL.md ! -path "$SCRIPT_DIR/$folder/SKILL.md" 2>/dev/null | wc -l | tr -d ' ')

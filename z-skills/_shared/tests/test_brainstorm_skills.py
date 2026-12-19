@@ -315,27 +315,27 @@ class RankTests(RootCase):
 
     def test_a_split_compound_name_reaches_the_skill_by_its_name_token(self):
         entries = self.entries({
-            "z-neobrutalism": skill_md("z-neobrutalism", "posters", "posters"),
+            "z-ui-neobrutalism": skill_md("z-ui-neobrutalism", "posters", "posters"),
             "z-brutal": skill_md("z-brutal", "brutalism web style", "web"),
         })
         for request in ("neo brutalism", "neo-brutalism"):
             with self.subTest(request=request):
                 rows = skills.rank(request, entries)
-                self.assertEqual([row["name"] for row in rows], ["z-neobrutalism", "z-brutal"])
+                self.assertEqual([row["name"] for row in rows], ["z-ui-neobrutalism", "z-brutal"])
                 self.assertEqual(rows[0]["why"], "name:neobrutalism")
                 self.assertAlmostEqual(rows[0]["score"], 3 * (1 + math.log(2)))
                 self.assertGreater(rows[0]["score"], rows[1]["score"])
 
     def test_the_catalog_side_is_never_pair_joined(self):
         entries = self.entries({
-            "z-neobrutalism": skill_md("z-neobrutalism", "posters", "posters"),
+            "z-ui-neobrutalism": skill_md("z-ui-neobrutalism", "posters", "posters"),
             "z-split": skill_md("z-split", "neo brutalism posters", "posters"),
         })
         self.assertEqual(skills.tokens("neo brutalism"), ["neo", "brutalism"])
         self.assertEqual(skills.tokens("neo-brutalism"), ["neo", "brutalism"])
         rows = skills.rank("neobrutalism", entries)
         self.assertEqual([(row["name"], row["why"]) for row in rows],
-                         [("z-neobrutalism", "name:neobrutalism")])
+                         [("z-ui-neobrutalism", "name:neobrutalism")])
         self.assertAlmostEqual(rows[0]["score"], 3 * (1 + math.log(2)))
         self.assertEqual([row["name"] for row in skills.rank("brutalism", entries)], ["z-split"])
 
@@ -375,9 +375,41 @@ class PickTests(RootCase):
         self.assertEqual([row[4] for row in got],
                          ["when_to_use:color description:palette", "description:ledger"])
         self.assertGreater(float(got[0][1]), float(got[1][1]))
-        self.assertEqual(len(lines), 5)
+        self.assertEqual(len(lines), 6)
+        self.assertEqual(lines[3], "COMBO: z-beta,z-alpha")
         self.assertTrue(lines[-2].startswith("NEXT: "), lines[-2])
         self.assertEqual(lines[-1], "RESULT pick n=2")
+
+    def test_combo_names_skills_on_distinct_request_parts_only(self):
+        root = make_root(os.path.join(self.root, "combo"), {
+            "z-ui-palette": skill_md("z-ui-palette", "color palette", "brand colors"),
+            "z-ui-palette-two": skill_md("z-ui-palette-two", "color palette", "brand colors"),
+            "z-game-design-flow": skill_md("z-game-design-flow", "onboarding flow audit",
+                                           "game flow"),
+            "z-psychology-bias": skill_md("z-psychology-bias", "cognitive bias", "bias scan"),
+        })
+        rc, out = self.cli(["pick", "--root", root, "--max", "4"],
+                           "color palette and onboarding flow")
+        self.assertEqual(rc, 0)
+        combo_lines = lines_starting(out, "COMBO: ")
+        self.assertEqual(len(combo_lines), 1, out)
+        names = combo_lines[0].split(" ", 1)[1].split(",")
+        self.assertEqual(names, ["z-game-design-flow", "z-ui-palette"])
+        self.assertNotIn("z-ui-palette-two", names)
+        self.assertNotIn("z-psychology-bias", names)
+
+    def test_combo_skips_generic_words_and_user_only_skills(self):
+        root = make_root(os.path.join(self.root, "combo2"), {
+            "z-ui-palette": skill_md("z-ui-palette", "color palette", "brand colors"),
+            "z-game-design-page": skill_md("z-game-design-page", "page report", "page docs"),
+            "z-psychology-locked": skill_md("z-psychology-locked", "bias scan", "bias",
+                                            "disable-model-invocation: true\n"),
+        })
+        rc, out = self.cli(["pick", "--root", root],
+                           "use z-ui-palette, check bias and page")
+        self.assertEqual(rc, 0)
+        combo_lines = lines_starting(out, "COMBO: ")
+        self.assertEqual(combo_lines, ["COMBO: z-ui-palette"], out)
 
     def test_pick_never_prints_more_than_max(self):
         rc, out = self.cli(["pick", "--root", self.root], "use")
@@ -406,8 +438,9 @@ class PickTests(RootCase):
         self.assertEqual(rc, 0)
         self.assertEqual(lines[0], "CATALOG 5 skills under %s" % self.root)
         self.assertEqual((len(lines), lines[1], lines[-1]),
-                         (4, "CANDIDATE none", "RESULT pick n=0"))
-        self.assertTrue(lines[2].startswith("NEXT: "), lines[2])
+                         (5, "CANDIDATE none", "RESULT pick n=0"))
+        self.assertEqual(lines[2], "COMBO: none")
+        self.assertTrue(lines[3].startswith("NEXT: "), lines[3])
 
     def test_an_engine_skill_is_kind_engine(self):
         # every skill ties on "use", so the rows come in name order: z-alpha first
@@ -622,6 +655,33 @@ class CallTests(RootCase):
         for args in bad:
             with self.subTest(args=args):
                 self.assertEqual(self.cli(args, FULL), (2, ""))
+
+
+class RepoCatalogTests(unittest.TestCase):
+    """The real z-skills folder: every top-level skill is one z-* catalog entry."""
+
+    def setUp(self):
+        self.repo = os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(skills.__file__))))
+        self.entries = skills.catalog(self.repo)
+
+    def test_every_top_level_z_skill_is_cataloged(self):
+        expected = sorted(
+            name for name in os.listdir(self.repo)
+            if name.startswith("z-") and name != skills.SELF
+            and os.path.isfile(os.path.join(self.repo, name, "SKILL.md")))
+        self.assertEqual([entry["name"] for entry in self.entries], expected)
+        families = {skills.family(entry["name"]) for entry in self.entries}
+        for family in ("ui", "game-design", "game-dev", "psychology"):
+            self.assertIn(family, families)
+
+    def test_a_multi_domain_request_combines_skills_across_families(self):
+        detailed = skills._rank_all("game leaderboard audit and neo brutalism style",
+                                    self.entries)
+        chosen = skills.combo(detailed)
+        self.assertEqual(chosen[0], "z-game-design-leaderboard-audit")
+        self.assertIn("z-ui-neobrutalism", chosen)
+        self.assertLessEqual(len(chosen), skills.COMBO_MAX)
 
 
 if __name__ == "__main__":

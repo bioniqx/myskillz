@@ -38,6 +38,10 @@ diacritics-full request. They are recognition aids; the script decides.
 
 ## The 13 siblings
 
+Every other skill in the folder (the `z-ui-*`, `z-game-design-*`,
+`z-game-dev-*`, `z-psychology-*`, `z-vercel-*` and standalone lens families)
+is a lens, not a sibling: call it through `skill-lanes.md`.
+
 | Sibling | Route trigger words (fold_ascii) | Exit event from z-brainstorming | Commands |
 | --- | --- | --- | --- |
 | z-idea-to-spec | is it viable, business model, make money, product idea, y tuong san pham | none - route only at round-1 open | `python3 "$H" call --self z-brainstorming --to z-idea-to-spec` |
@@ -48,9 +52,9 @@ diacritics-full request. They are recognition aids; the script decides.
 | z-writing-plans | write the plan, approved design, thiet ke da duyet, viet plan | `architectural-approved` | `python3 "$H" call --self z-brainstorming --to z-writing-plans` ; `python3 "$H" next --self z-brainstorming --event architectural-approved` |
 | z-dev-team | implement the plan, plan is approved, just implement | `bounded-large` | `python3 "$H" call --self z-brainstorming --to z-dev-team` ; `python3 "$H" next --self z-brainstorming --event bounded-large` |
 | z-find-skills | find a skill, is there a skill that can, install a skill, how do I do X, ky nang | `find-skill` | `python3 "$H" call --self z-brainstorming --to z-find-skills` ; `python3 "$H" next --self z-brainstorming --event find-skill` |
-| z-frontend-design | ui design, frontend design, visual design, thiet ke giao dien | `ui-design` | `python3 "$H" call --self z-brainstorming --to z-frontend-design` ; `python3 "$H" next --self z-brainstorming --event ui-design` |
+| z-ui-frontend-design | ui design, frontend design, visual design, thiet ke giao dien | `ui-design` | `python3 "$H" call --self z-brainstorming --to z-ui-frontend-design` ; `python3 "$H" next --self z-brainstorming --event ui-design` |
 | z-ui-ux-pro-max | design system, he thong thiet ke, ux audit, ux guidelines, ui ux, typography, font pairing, color palette, responsive layout, accessibility | `ui-ux` | `python3 "$H" call --self z-brainstorming --to z-ui-ux-pro-max` ; `python3 "$H" next --self z-brainstorming --event ui-ux` |
-| z-awesome-gamedev | game, make a game, game dev, player, level, enemy, shader, lam game | `game-dev` | `python3 "$H" call --self z-brainstorming --to z-awesome-gamedev` ; `python3 "$H" next --self z-brainstorming --event game-dev` |
+| z-game-dev-router | game, make a game, game dev, player, level, enemy, shader, lam game | `game-dev` | `python3 "$H" call --self z-brainstorming --to z-game-dev-router` ; `python3 "$H" next --self z-brainstorming --event game-dev` |
 | z-video-shotcraft | product video, product promo, promo video, turn the page into a video | `product-video` | `python3 "$H" call --self z-brainstorming --to z-video-shotcraft` ; `python3 "$H" next --self z-brainstorming --event product-video` |
 | z-viral-video-studio | viral video, tiktok, youtube shorts, video script, thumbnail, $viral-video-studio | `viral-video` | `python3 "$H" call --self z-brainstorming --to z-viral-video-studio` ; `python3 "$H" next --self z-brainstorming --event viral-video` |
 
