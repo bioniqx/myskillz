@@ -1,0 +1,11 @@
+# Local limiter overrides, merged over the packaged defaults in
+# /usr/local/searxng/searx/limiter.toml. Only set what needs changing.
+
+[botdetection.ip_lists]
+
+# Host-local clients (zCode MCP via mcp-searxng) bypass bot detection;
+# LAN clients keep full limiter protection.
+pass_ip = [
+  "127.0.0.0/8",
+  "::1/128",
+]
