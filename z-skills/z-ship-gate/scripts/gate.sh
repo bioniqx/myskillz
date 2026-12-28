@@ -3,7 +3,8 @@
 # Run from inside the repository to ship. Needs POSIX sh + git only.
 #
 #   gate.sh ci         print the CI/test commands found in CI configs, Makefiles
-#                      and manifests, one CMD: per line; PICK: names the default.
+#                      and manifests to run LOCALLY before commit/push, one CMD:
+#                      per line; PICK: names the default.
 #                      NO_CI_FOUND means: use the documented command or ask.
 #   gate.sh leftovers  print tracked-worktree counts, untracked non-ignored files
 #                      (TEMP? = looks like a task's temp file) and junk-looking
@@ -19,12 +20,12 @@ cmd=${1:-}
 }
 
 ci() {
-    # Remote CI only changes what "done" means after push; note it when present.
+    # Remote CI is not the gate; the commands are run locally before commit/push.
     if [ -d .github/workflows ] && [ -n "$(ls .github/workflows 2>/dev/null)" ]; then
-        echo "CI_REMOTE: GitHub Actions present (.github/workflows); after push watch the run and fix red."
+        echo "CI_REMOTE: GitHub Actions present (.github/workflows); run the CI commands locally before commit/push, then watch the run after push."
     fi
-    [ -f .gitlab-ci.yml ] && echo "CI_REMOTE: GitLab CI present (.gitlab-ci.yml); after push watch the pipeline and fix red."
-    [ -f .circleci/config.yml ] && echo "CI_REMOTE: CircleCI present (.circleci/config.yml)."
+    [ -f .gitlab-ci.yml ] && echo "CI_REMOTE: GitLab CI present (.gitlab-ci.yml); run the CI commands locally before commit/push, then watch the pipeline after push."
+    [ -f .circleci/config.yml ] && echo "CI_REMOTE: CircleCI present (.circleci/config.yml); run the CI commands locally before commit/push."
 
     pick=""
     if [ -f Makefile ] && grep -Eq '^(test|check|ci|verify):' Makefile; then
