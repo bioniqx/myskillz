@@ -62,7 +62,7 @@ later section.
   dirty-checkout refusal after one stash, agents installed this session, an
   irreversible action. The lane-and-approval sections below are background
   under FAST, never a gate.
-- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the decision is validated in a small z-arena bracket (2-7 opponents, default 6, run as a parallel background branch; `arena-slow.md`) before implementation and the later duplicate QC passes are skipped, and `handoff.py slow-done` files the summary table under `.done-slow`.
+- `MODE slow` → follow that `NEXT` and do not take the FAST branch. The default is FAST; SLOW starts only on a directive (`SLOW mode.` at the head of a message, or `Chuyển sang SLOW mode đi`), never on a mention such as a question or complaint about SLOW. Under SLOW nobody is asked: quality first, the decision is validated in a small z-arena bracket (2-7 opponents, default 6, run as a parallel background branch; `arena-slow.md`) before implementation and the later duplicate QC passes are skipped, and `handoff.py slow-done` commits the paths this task changed; the summary table stays in the chat.
 
 A later message that directs FAST or SLOW is a new `ask.py mode` on that
 message. The script stores the choice with the session id in
@@ -431,7 +431,7 @@ Run `handoff.py next --self z-brainstorming --event <event>` and follow
 `NEXT:`. The event is the bullet you are taking. Do not pick the sibling
 from memory.
 
-The approved deliverable picks the next owner; announce it in one line. Under SLOW every task ends with `handoff.py slow-done --summary-file <md> [--check <cmd>] [--message-file <msg> --gitlab-file <note>] -- <paths>`: it runs the check, files the summary table under `.done-slow/`, commits those paths with it, and never pushes.
+The approved deliverable picks the next owner; announce it in one line. Under SLOW every task ends with `handoff.py slow-done [--check <cmd>] [--message-file <msg> --gitlab-file <note>] -- <paths>`: it runs the check, commits those paths, and never pushes; the summary table stays in the chat, no summary file is written.
 
 - **Architectural** → write the spec, then `z-writing-plans` with that
   path (`architectural.md` §5). On a human `approve yes`, run

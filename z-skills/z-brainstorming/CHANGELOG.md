@@ -1,3 +1,12 @@
+# 10.24 (from 10.23) — 2026-12-28: SLOW ends without filing a summary
+
+`handoff.py slow-done` no longer takes `--summary-file` and never writes
+`.done-slow/`: the summary table stays in the chat. It keeps the SLOW commit
+contract — the check and the named paths commit like `fast-done`, a named
+folder still covers the dirty files under it, and a read-only run with no
+paths commits nothing (no check, no notes). The `MODE slow` pointer, the R13
+exits and the arena-slow flows say the same.
+
 # 10.23 (from 10.22) — 2026-12-19: SLOW validates the decision in z-arena and trims later QC
 
 Under SLOW the decision now passes a small z-arena bracket before any

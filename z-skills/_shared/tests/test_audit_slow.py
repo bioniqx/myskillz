@@ -203,12 +203,13 @@ class SlowPointerTests(unittest.TestCase):
             "is off and the four calls stay. Under SLOW nobody is asked: quality first, "
             "the best approach is chosen and carried out without approval, the change is "
             "reviewed and fixed until a review is clean, and `handoff.py slow-done` "
-            "files the summary table under `.done-slow`.", body)
+            "commits the paths this task changed; the summary table stays in the chat.",
+            body)
         self.assertIn(
             "This skill still does not edit the code. Under SLOW nobody is asked: an "
-            "audit-only request ends with `handoff.py slow-done` and its summary (no "
-            "check, no notes, the summary stays untracked); a request that also asks for "
-            "the fix continues with `handoff.py next --self z-requirements-code-audit "
+            "audit-only request ends with `handoff.py slow-done` and its summary in the "
+            "chat (no check, no notes, nothing is committed); a request that also asks "
+            "for the fix continues with `handoff.py next --self z-requirements-code-audit "
             "--event fix-gaps` or `implement-gaps`, and that skill ends the run.", body)
         self.assertIn(
             "After `finalize`, run `next --event` only if the user asks: "

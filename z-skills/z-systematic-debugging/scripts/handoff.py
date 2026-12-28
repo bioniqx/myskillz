@@ -23,12 +23,12 @@ over the model's guess.
                                    Commit PATHS when they are still dirty, and
                                    only when --check exits 0. Never pushes.
                                    Prints COMMIT and GITLAB.
-  handoff.py slow-done --summary-file MD [--check CMD] [--message-file MSG
-                 --gitlab-file NOTE] [-- PATHS]
-                                   The SLOW ending: run the check, file the
-                                   summary under .done-slow, then commit like
-                                   fast-done. Never pushes. Prints SUMMARY,
-                                   COMMIT and GITLAB.
+  handoff.py slow-done [--check CMD] [--message-file MSG --gitlab-file NOTE]
+                 [-- PATHS]
+                                   The SLOW ending: run the check and commit
+                                   like fast-done; the summary table stays in
+                                   the chat, no summary file is written. Never
+                                   pushes. Prints COMMIT and GITLAB.
 
 A line "From: z-a,z-b" at the start of stdin is the chain so far. The
 script refuses a cycle and stops at 3 skills. Exit 2 is a usage error.
@@ -43,7 +43,6 @@ import bisect
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -1305,7 +1304,7 @@ def slow_next(text):
 
 
 def _slow_ship(when, check=True):
-    """Binding ending for a SLOW task: the summary is filed, then the commit.
+    """Binding ending for a SLOW task: the summary stays in the chat, then the commit.
 
     check=False is a task that only reads (a summary, an audit report): nothing
     can be dirty, so no check and no commit notes are named.
@@ -1313,16 +1312,16 @@ def _slow_ship(when, check=True):
     if check:
         gates = (" --check %s, --message-file <msg> and --gitlab-file <note> "
                  "when the task changed files -- <paths this task changed>. slow-done runs "
-                 "the check, files the summary under .done-slow and commits those paths with "
-                 "it. %s Both note files are English. Show SUMMARY, COMMIT and GITLAB in the chat."
+                 "the check and commits those paths. %s Both note files are English. Show "
+                 "COMMIT and GITLAB in the chat."
                  % (REAL_CHECK, NOT_DONE))
     else:
-        gates = (" -- <paths this task changed>. slow-done files the summary under .done-slow "
-                 "and commits nothing. Show the summary table in the chat.")
+        gates = (". slow-done with no paths commits nothing. Show the summary "
+                 "table in the chat.")
     return (
-        " %s, write the summary table in Vietnamese (columns: the idea, what was done, what "
-        "verified it; then a Leftovers line and a Rollback line) and run this handoff.py "
-        "slow-done --summary-file <md>%s Do not push. Do not commit any other path."
+        " %s, write the summary table in Vietnamese in the chat (columns: the idea, what "
+        "was done, what verified it; then a Leftovers line and a Rollback line) and run "
+        "this handoff.py slow-done%s Do not push. Do not commit any other path."
         % (when, gates))
 
 
@@ -2263,14 +2262,14 @@ def _check_gate(args, root, name, left):
     return 0
 
 
-def cmd_fast_done(args, name="fast-done", rides=None, show="COMMIT and GITLAB"):
+def cmd_fast_done(args, name="fast-done"):
     """Commit only the paths this task still has dirty. Never push.
 
-    fast-done itself stages nothing until --check exits 0. slow-done reuses this
-    with its own check already run: `name` labels the output, `rides` is one new
-    file that joins the commit when there is one.
+    Nothing is staged until --check exits 0; `name` labels the output
+    (fast-done or slow-done).
     """
     label = name.upper()
+    show = "COMMIT and GITLAB"
     msg, err = _load_note(args.message_file, "message", 2000)
     if err:
         return _fail_note(err, name)
@@ -2330,16 +2329,9 @@ def cmd_fast_done(args, name="fast-done", rides=None, show="COMMIT and GITLAB"):
         print("NEXT: No new commit. Show %s in the chat. "
               "Do not push. Do not amend." % show)
         return 0
-    if name == "fast-done":
-        # slow-done ran its own check before it filed anything.
-        gate = _check_gate(args, root, name, "Nothing was committed.")
-        if gate:
-            return gate
-    if rides:
-        if _ignored_new(root, rides):
-            print("SKIP ignored %s" % rides)
-        else:
-            commit_paths.insert(0, rides)
+    gate = _check_gate(args, root, name, "Nothing was committed.")
+    if gate:
+        return gate
     added = _git(["add", "--"] + commit_paths, root)
     if added.returncode != 0:
         print("FAIL git add")
@@ -2363,48 +2355,6 @@ def cmd_fast_done(args, name="fast-done", rides=None, show="COMMIT and GITLAB"):
     print("NEXT: Show %s in the chat, each in its own fence. "
           "Do not push. Do not amend." % show)
     return 0
-
-
-_SUMMARY_LABELS = ("Leftovers:", "Rollback:")
-
-
-def _summary_problems(text):
-    """What a SLOW summary lacks: one table with a data row, both labels.
-
-    The summary is Vietnamese, so UTF-8 (checked when the file is read)
-    replaces the old ASCII gate.
-    """
-    problems = []
-    rows = []
-    for line in text.splitlines():
-        if line.lstrip().startswith("|"):
-            rows.append(line)
-        elif rows:
-            break
-    if len(rows) < 3 or not re.fullmatch(r"\|?[\s:|-]*-{3,}[\s:|-]*\|?", rows[1].strip()):
-        problems.append("no markdown table with a header, a separator and one data row")
-    for label in _SUMMARY_LABELS:
-        if not re.search(r"(?m)^[ \t]*(?:[-*][ \t]*)?%s[ \t]*\S" % re.escape(label), text):
-            problems.append("no '%s' line with text after it" % label)
-    return problems
-
-
-def _summary_dest(root, text):
-    """<root>/.done-slow/<date>-<time>-<slug>.md; -2, -3 on a name collision."""
-    title = next((line.lstrip("#").strip() for line in text.splitlines()
-                  if line.startswith("#")), "summary")
-    # Vietnamese titles keep readable slugs: drop the tone marks, đ stays a d.
-    plain = unicodedata.normalize("NFD", title.lower())
-    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
-    slug = re.sub(r"[^a-z0-9]+", "-", plain.replace("\u0111", "d"))
-    slug = slug.strip("-")[:48].rstrip("-")
-    base = os.path.join(root, ".done-slow",
-                        "%s-%s" % (time.strftime("%Y-%m-%d-%H%M"), slug or "summary"))
-    dest, count = base + ".md", 1
-    while os.path.exists(dest):
-        count += 1
-        dest = "%s-%d.md" % (base, count)
-    return dest
 
 
 def _dirty_named(root, raw_paths):
@@ -2433,29 +2383,6 @@ def _dirty_named(root, raw_paths):
     return sorted(set(found)), clean, None, ""
 
 
-def _note_problem(args):
-    """The first problem with the two note files, or '' when both may commit."""
-    msg, err = _load_note(args.message_file, "message", 2000)
-    if not err:
-        err = _check_message(msg)
-    if not err:
-        note, err = _load_note(args.gitlab_file, "gitlab", 800)
-        if not err:
-            err = _check_gitlab(note)
-    return err
-
-
-def _summary_rel(root, summary_file):
-    """The summary's path from the repo root, or '' when it sits outside the repo.
-
-    Both sides are real paths: git names the toplevel without a symlink, and
-    the caller's path may still carry one.
-    """
-    rel = os.path.relpath(os.path.realpath(summary_file),
-                          os.path.realpath(root)).replace(os.sep, "/")
-    return "" if rel == ".." or rel.startswith("../") else rel
-
-
 def _fail_path(bad, why):
     """FAIL path or FAIL secret for slow-done, each with the repair it needs."""
     print(("FAIL secret: %s" if why == "secret" else "FAIL path: %s") % bad)
@@ -2467,99 +2394,25 @@ def _fail_path(bad, why):
 
 
 def cmd_slow_done(args):
-    """The SLOW ending: run the check, file the summary under .done-slow, commit.
+    """The SLOW ending: the summary stays in the chat, the commit like fast-done.
 
-    Nothing is filed and nothing is committed until the summary is valid, the
-    named paths may commit, the notes may commit and the check exits 0. A task
-    that changed nothing leaves its summary untracked; code the engine already
-    committed gets the summary as its own commit. Never pushes.
+    With paths this is fast-done under the SLOW-DONE label: a named folder
+    covers every dirty file under it, the notes must commit and, when a commit
+    happens, the check must exit 0. With no paths nothing is committed and no
+    note is read. Never pushes.
     """
-    root = _repo_root()
-    try:
-        with open(args.summary_file, encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError) as exc:
-        print("FAIL summary: cannot read it (%s)" % exc)
-        print("NEXT: write the summary file as UTF-8 Vietnamese and run "
-              "slow-done again. Do not push.")
-        return 2
-    problems = _summary_problems(text)
-    if problems:
-        for problem in problems:
-            print("FAIL summary - %s" % problem)
-        print("NEXT: fix the summary file and run slow-done again. Do not push.")
-        return 2
-    mine = _summary_rel(root, args.summary_file)
-    filed = mine.startswith(".done-slow/")
-    if mine and not filed and _git(
-            ["ls-files", "--error-unmatch", "--", mine], root).returncode == 0:
-        # Filing moves the summary away; over a tracked file that would delete it.
-        print("FAIL summary: %s is a tracked file; write the summary to a new file" % mine)
-        print("NEXT: write the summary to a new file and run slow-done again. Do not push.")
-        return 2
     raw_paths = [item for item in (args.paths or []) if item != "--"]
-
-    def named():
-        """(dirty, clean) named paths. The summary itself is left out; a secret stops it."""
-        changed, clean, bad, why = _dirty_named(root, raw_paths)
-        if bad is not None:
-            return [], [], bad, why
-        changed = [path for path in changed if path != mine]
-        clean = [path for path in clean if path != mine]
-        for path in changed + clean:
-            if _SECRET_PATH.search("/" + path):
-                return [], [], path, "secret"
-        return changed, clean, None, ""
-
-    changed, clean, bad, why = named()
+    if not raw_paths:
+        print("SLOW-DONE clean")
+        print("NEXT: Show the summary table in the chat. Nothing to commit. "
+              "Do not push.")
+        return 0
+    root = _repo_root()
+    changed, clean, bad, why = _dirty_named(root, raw_paths)
     if bad is not None:
         return _fail_path(bad, why)
-    notes_ok = False
-    if changed or clean:
-        err = _note_problem(args)
-        if err:
-            return _fail_note(err, "slow-done")
-        notes_ok = True
-        if changed and not (args.check or "").strip():
-            return _check_gate(args, root, "slow-done",
-                               "Nothing was filed or committed.")
-    if (args.check or "").strip():
-        gate = _check_gate(args, root, "slow-done",
-                           "Nothing was filed or committed.")
-        if gate:
-            return gate
-        # The check may itself change the tree: name the paths once more, before
-        # anything is filed.
-        changed, clean, bad, why = named()
-        if bad is not None:
-            return _fail_path(bad, why)
-        if (changed or clean) and not notes_ok:
-            err = _note_problem(args)
-            if err:
-                return _fail_note(err, "slow-done")
-    dest = os.path.join(root, mine) if filed else _summary_dest(root, text)
-    try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        if os.path.realpath(args.summary_file) != os.path.realpath(dest):
-            shutil.move(args.summary_file, dest)
-    except OSError as exc:
-        print("FAIL summary: cannot file it under .done-slow (%s)" % exc)
-        return 2
-    rel = os.path.relpath(dest, root)
-    print("SUMMARY %s" % rel)
-    if changed:
-        args.paths = ["--"] + changed
-        return cmd_fast_done(args, name="slow-done", rides=rel,
-                             show="SUMMARY, COMMIT and GITLAB")
-    if clean:
-        # The engine already committed the code (a z-dev-team run merges its
-        # slices itself): the summary is the one commit left.
-        args.paths = ["--"] + clean + [rel]
-        return cmd_fast_done(args, name="slow-done", show="SUMMARY, COMMIT and GITLAB")
-    print("SLOW-DONE clean")
-    print("NEXT: Show the summary table in the chat. Nothing to commit. "
-          "Do not push.")
-    return 0
+    args.paths = ["--"] + changed + clean
+    return cmd_fast_done(args, name="slow-done")
 
 
 def main(argv=None):
@@ -2594,7 +2447,6 @@ def main(argv=None):
     done.add_argument("--check", default="")
     done.add_argument("paths", nargs=argparse.REMAINDER)
     slow = sub.add_parser("slow-done")
-    slow.add_argument("--summary-file", required=True)
     slow.add_argument("--check", default="")
     slow.add_argument("--message-file", default="")
     slow.add_argument("--gitlab-file", default="")

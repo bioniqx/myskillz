@@ -699,7 +699,7 @@ class SlowModeTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("build", self.binding_next(out))
-        self.assertIn("slow-done --summary-file", self.binding_next(out))
+        self.assertIn("slow-done --check", self.binding_next(out))
         self.assertNotIn("PACE: short", out)
         self.assertNotIn("inline path: one write", self.binding_next(out))
 
@@ -715,7 +715,8 @@ class SlowModeTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assert_slow(root, out, err)
         self.assertIn("second judge", self.binding_next(out))
-        self.assertIn("slow-done --summary-file", self.binding_next(out))
+        self.assertIn("slow-done with no paths commits nothing",
+                      self.binding_next(out))
         self.assertNotIn("PACE: short", out)
 
     def test_debug_slow_without_cmd_names_the_slow_rules(self):
@@ -775,7 +776,8 @@ class SlowModeTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertIn("MODE=FAN_OUT", out)
         self.assert_slow(root, out, err)
-        self.assertIn("slow-done --summary-file", self.binding_next(out))
+        self.assertIn("slow-done with no paths commits nothing",
+                      self.binding_next(out))
 
     def test_a_later_fast_message_restamps_fast(self):
         root = self.git_root()
@@ -797,8 +799,9 @@ class SlowModeTests(unittest.TestCase):
             self.assertTrue(fh.readline().startswith("fast "))
 
     def test_every_slow_line_that_ends_a_task_names_slow_done(self):
-        # 2026-11-27: a SLOW run ends with its summary table under .done-slow,
-        # so each skill's own last step carries the slow-done ending.
+        # 2026-11-27: a SLOW run ends with slow-done; each skill's own last
+        # step carries the ending. 2026-12-28: slow-done writes no summary
+        # file, so the ending names the check, never --summary-file.
         cases = (
             ("z-brainstorming", [], "SLOW. Add a login endpoint to the existing api"),
             ("z-brainstorming", [], "SLOW. Fix the typo in src/app.py"),
@@ -817,7 +820,8 @@ class SlowModeTests(unittest.TestCase):
                     root, ["open", "--self", skill] + extra, text, env=env)
                 self.assertEqual(rc, 0, err)
                 self.assert_slow(root, out, err)
-                self.assertIn("slow-done --summary-file", self.binding_next(out))
+                self.assertIn("slow-done --check", self.binding_next(out))
+                self.assertNotIn("--summary-file", self.binding_next(out))
 
 
     def test_brainstorming_slow_full_goes_through_arena_then_chain(self):
@@ -829,7 +833,7 @@ class SlowModeTests(unittest.TestCase):
         nxt = self.binding_next(out)
         for token in ("arena-slow.md", "arena.py prepare", "arena.py run",
                       "run_in_background: true", "arena.py result",
-                      "ask.py chain", "--arena", "slow-done --summary-file"):
+                      "ask.py chain", "--arena", "slow-done --check"):
             self.assertIn(token, nxt)
         self.assertNotIn("three drafters", nxt)
         self.assertNotIn("three breakers", nxt)
@@ -868,7 +872,7 @@ class SlowModeTests(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         nxt = self.binding_next(out)
         self.assertNotIn("z-code-reviewer", nxt)
-        self.assertIn("slow-done --summary-file", nxt)
+        self.assertIn("slow-done --check", nxt)
         # Without the arena chain the extra reviewer pass stays named.
         os.remove(os.path.join(drafts, "chain.json"))
         rc, out, err = self.run_at(
@@ -1164,17 +1168,22 @@ class ShipLineTests(unittest.TestCase):
             "test command, and the app, CLI or page when the change has one>, "
             "--message-file <msg> and --gitlab-file <note> when the task "
             "changed files -- <paths this task changed>. slow-done runs the "
-            "check, files the summary under .done-slow and commits those "
-            "paths with it. Written code is not done until that check "
-            "passed in this session.", line)
+            "check and commits those paths. Written code is not done until "
+            "that check passed in this session.", line)
         self.assertIn("never commit it or call it done. Both note files are English. "
-                      "Show SUMMARY, COMMIT and GITLAB in the chat.", line)
+                      "Show COMMIT and GITLAB in the chat.", line)
         self.assertNotIn("<the test command>", line)
+        # 2026-12-28: slow-done writes no summary file anywhere.
+        self.assertNotIn("--summary-file", line)
+        self.assertNotIn(".done-slow", line)
         # A task that only reads has no check to name and nothing to commit.
         read_only = handoff._slow_ship("After the answer is written", check=False)
         self.assertNotIn("--check", read_only)
         self.assertNotIn("Written code is not done", read_only)
-        self.assertIn("commits nothing", read_only)
+        self.assertIn("slow-done with no paths commits nothing", read_only)
+        self.assertIn("summary table in the chat", read_only)
+        self.assertNotIn("--summary-file", read_only)
+        self.assertNotIn(".done-slow", read_only)
 
     def test_only_the_three_test_worded_ship_callers_take_the_new_when(self):
         source = inspect.getsource(handoff._prelude)
@@ -1190,17 +1199,8 @@ class ShipLineTests(unittest.TestCase):
             self.assertIn(kept, source)
 
 
-SUMMARY = (
-    "# SLOW summary: add the retry limit\n\n"
-    "| # | Idea | What was done | What verified it |\n"
-    "| --- | --- | --- | --- |\n"
-    "| 1 | Cap retries at three | app.py plus a test | suite green |\n\n"
-    "Leftovers: none\n"
-    "Rollback: git revert HEAD\n")
-
-
 class SlowDoneTests(unittest.TestCase):
-    """slow-done: the check, the summary under .done-slow, the commit with it."""
+    """slow-done: no summary file; the check and the commit like fast-done."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
@@ -1214,344 +1214,148 @@ class SlowDoneTests(unittest.TestCase):
         self.msg, self.note = _note_files()
         self.addCleanup(os.remove, self.msg)
         self.addCleanup(os.remove, self.note)
-        self.summary = os.path.join(self.root, "summary.md")
 
-    def write_summary(self, text=SUMMARY):
-        with open(self.summary, "w", encoding="utf-8") as fh:
-            fh.write(text)
+    def assert_no_filing(self):
+        # 2026-12-28: slow-done writes no summary file, so .done-slow never
+        # appears anywhere.
+        self.assertFalse(
+            os.path.exists(os.path.join(self.root, ".done-slow")))
 
     def change(self, name="app.py", body="print('hi')\n"):
         with open(os.path.join(self.root, name), "w", encoding="utf-8") as fh:
             fh.write(body)
 
     def done(self, paths, check=None, notes=True):
-        args = ["slow-done", "--summary-file", self.summary]
+        args = ["slow-done"]
         if check is not None:
             args += ["--check", check]
         if notes:
             args += ["--message-file", self.msg, "--gitlab-file", self.note]
         return run_at_cwd(args + ["--"] + paths, self.root)
 
-    def filed(self):
-        folder = os.path.join(self.root, ".done-slow")
-        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-
     def git(self, *args):
         return subprocess.run(["git"] + list(args), cwd=self.root,
                               capture_output=True, text=True)
 
-    def test_commits_the_dirty_paths_with_the_summary(self):
-        self.write_summary()
+    def test_commits_the_dirty_paths_and_writes_no_summary_file(self):
         self.change()
         self.change("notes.txt", "scratch\n")
         rc, out, err = self.done(["app.py"], check="true")
         self.assertEqual(rc, 0, err or out)
         self.assertIn("SLOW-DONE committed", out)
-        self.assertIn("SUMMARY .done-slow/", out)
+        self.assertNotIn("SUMMARY", out)
         self.assertIn("Do not push", out)
-        filed = self.filed()
-        self.assertEqual(len(filed), 1, out)
-        self.assertRegex(
-            filed[0],
-            r"^\d{4}-\d{2}-\d{2}-\d{4}-slow-summary-add-the-retry-limit\.md$")
-        self.assertFalse(os.path.exists(self.summary))
+        self.assert_no_filing()
         tracked = self.git("show", "--name-only", "--format=", "HEAD").stdout.split()
-        self.assertEqual(sorted(tracked), [".done-slow/" + filed[0], "app.py"])
+        self.assertEqual(tracked, ["app.py"])
         self.assertEqual(self.git("log", "-1", "--format=%s").stdout.strip(),
                          "Add the login retry limit")
         self.assertEqual(self.git("status", "--porcelain").stdout.strip(),
                          "?? notes.txt")
 
-    def test_a_vietnamese_summary_files_and_slugs_without_marks(self):
-        # .done-slow summaries are Vietnamese: tone marks pass the gate and the
-        # filed name stays ASCII ("đăng nhập" keeps its d).
-        vietnamese = (
-            "# Tóm tắt SLOW: thêm giới hạn thử đăng nhập\n\n"
-            "| # | Ý tưởng | Đã làm gì | Cái gì xác nhận |\n"
-            "| --- | --- | --- | --- |\n"
-            "| 1 | Giới hạn số lần thử đăng nhập | app.py kèm một test | bộ test xanh |\n\n"
-            "Leftovers: không còn\n"
-            "Rollback: git revert HEAD\n")
-        self.write_summary(vietnamese)
-        self.change()
-        rc, out, err = self.done(["app.py"], check="true")
-        self.assertEqual(rc, 0, err or out)
-        self.assertIn("SUMMARY .done-slow/", out)
-        filed = self.filed()
-        self.assertEqual(len(filed), 1, out)
-        self.assertRegex(
-            filed[0],
-            r"^\d{4}-\d{2}-\d{2}-\d{4}-tom-tat-slow-them-gioi-han-thu-dang-nhap\.md$")
-
     def test_a_changed_file_needs_a_check(self):
-        self.write_summary()
         self.change()
         rc, out, err = self.done(["app.py"])
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL check - files changed and no --check was given", out)
-        self.assertEqual(self.filed(), [])
+        self.assert_no_filing()
 
-    def test_a_failing_check_files_and_commits_nothing(self):
-        self.write_summary()
+    def test_a_failing_check_commits_nothing(self):
         self.change()
         rc, out, err = self.done(
             ["app.py"], check="echo 'FAILED (failures=1)' >&2; exit 1")
         self.assertEqual(rc, 1, err or out)
         self.assertIn("FAIL check - exit 1", out)
         self.assertIn("FAILED (failures=1)", out)
-        self.assertIn("Nothing was filed or committed", out)
-        self.assertEqual(self.filed(), [])
-        self.assertTrue(os.path.exists(self.summary))
+        self.assertIn("Nothing was committed", out)
+        self.assert_no_filing()
         self.assertNotEqual(self.git("rev-parse", "--verify", "HEAD").returncode, 0)
 
-    def test_an_invalid_summary_is_not_filed(self):
-        data_row = "| 1 | Cap retries at three | app.py plus a test | suite green |\n"
-        cases = (
-            ("no table", SUMMARY.replace("|", "/"), "no markdown table"),
-            ("header only", SUMMARY.replace(data_row, ""), "no markdown table"),
-            ("no leftovers", SUMMARY.replace("Leftovers: none\n", ""),
-             "no 'Leftovers:' line"),
-            ("no rollback", SUMMARY.replace("Rollback: git revert HEAD\n", ""),
-             "no 'Rollback:' line"),
-            ("empty label", SUMMARY.replace("Leftovers: none", "Leftovers:"),
-             "no 'Leftovers:' line"),
-        )
-        for name, text, problem in cases:
-            with self.subTest(name=name):
-                self.write_summary(text)
-                rc, out, err = self.done(["app.py"], check="true")
-                self.assertEqual(rc, 2, err or out)
-                self.assertIn("FAIL summary - " + problem, out)
-                self.assertEqual(self.filed(), [])
-
-    def test_a_read_only_run_files_the_summary_and_commits_nothing(self):
-        self.write_summary()
+    def test_a_read_only_run_commits_nothing(self):
         rc, out, err = self.done([], notes=False)
         self.assertEqual(rc, 0, err or out)
         self.assertIn("SLOW-DONE clean", out)
-        self.assertEqual(len(self.filed()), 1, out)
+        self.assert_no_filing()
         self.assertNotEqual(self.git("rev-parse", "--verify", "HEAD").returncode, 0)
 
-    def test_a_name_collision_gets_a_numbered_name(self):
-        for _ in range(2):
-            self.write_summary()
-            self.assertEqual(self.done([], notes=False)[0], 0)
-        filed = self.filed()
-        self.assertEqual(len(filed), 2, filed)
-        self.assertTrue(any(name.endswith("-2.md") for name in filed), filed)
-
-    def test_an_unsafe_path_is_refused_before_anything_is_filed(self):
-        self.write_summary()
+    def test_an_unsafe_path_is_refused(self):
         rc, out, err = self.done(["../outside.py"], check="true")
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL path: ../outside.py", out)
-        self.assertEqual(self.filed(), [])
+        self.assert_no_filing()
 
     def test_a_named_folder_covers_the_dirty_files_under_it(self):
         # Review finding (2026-11-27): a folder is a natural answer to "paths
         # this task changed"; it must not read as "nothing changed".
-        self.write_summary()
         os.makedirs(os.path.join(self.root, "pkg"))
         self.change(os.path.join("pkg", "mod.py"))
         rc, out, err = self.done(["pkg"])
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL check - files changed and no --check was given", out)
-        self.assertEqual(self.filed(), [])
         rc, out, err = self.done(["pkg"], check="true")
         self.assertEqual(rc, 0, err or out)
         self.assertIn("SLOW-DONE committed", out)
         tracked = self.git("show", "--name-only", "--format=", "HEAD").stdout.split()
-        self.assertEqual(sorted(tracked),
-                         sorted([".done-slow/" + self.filed()[0], "pkg/mod.py"]))
+        self.assertEqual(tracked, ["pkg/mod.py"])
+        self.assert_no_filing()
 
     def test_a_file_with_a_non_ascii_name_is_seen_as_changed(self):
-        self.write_summary()
         name = "th\u1ee3c.py"
         self.change(name)
         rc, out, err = self.done([name])
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL check - files changed and no --check was given", out)
-        self.assertEqual(self.filed(), [])
         rc, out, err = self.done([name], check="true")
         self.assertEqual(rc, 0, err or out)
         tracked = self.git("-c", "core.quotepath=off", "show", "--name-only",
                            "--format=", "HEAD").stdout.split()
-        self.assertEqual(sorted(tracked), sorted([".done-slow/" + self.filed()[0], name]))
+        self.assertEqual(tracked, [name])
 
-    def test_a_folder_that_is_not_a_repository_files_the_summary_and_commits_nothing(self):
+    def test_a_folder_that_is_not_a_repository_commits_nothing(self):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
-        summary = os.path.join(root, "summary.md")
-        with open(summary, "w", encoding="utf-8") as fh:
-            fh.write(SUMMARY)
-        rc, out, err = run_at_cwd(["slow-done", "--summary-file", summary], root)
+        rc, out, err = run_at_cwd(["slow-done"], root)
         self.assertEqual(rc, 0, err or out)
-        self.assertIn("SUMMARY .done-slow/", out)
         self.assertIn("SLOW-DONE clean", out)
-        self.assertEqual(len(os.listdir(os.path.join(root, ".done-slow"))), 1, out)
         self.assertFalse(os.path.exists(os.path.join(root, ".git")))
 
-    def test_missing_notes_fail_before_anything_is_filed(self):
-        self.write_summary()
+    def test_missing_notes_fail_before_any_commit(self):
         self.change()
         rc, out, err = self.done(["app.py"], check="true", notes=False)
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL message: missing path", out)
-        self.assertEqual(self.filed(), [])
+        self.assert_no_filing()
 
-    def test_a_named_path_that_is_not_in_the_repo_fails_before_filing(self):
-        self.write_summary()
+    def test_a_named_path_that_is_not_in_the_repo_fails(self):
         self.change()
         rc, out, err = self.done(["app.py", "nope.py"], check="true")
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL path: nope.py", out)
-        self.assertEqual(self.filed(), [])
+        self.assert_no_filing()
 
-    def test_a_summary_that_is_not_utf_8_is_refused(self):
-        with open(self.summary, "wb") as fh:
-            fh.write(b"# SLOW summary: \xff\xfe\n")
-        rc, out, err = self.done([], notes=False)
-        self.assertEqual(rc, 2, err or out)
-        self.assertIn("FAIL summary: cannot read it", out)
-        self.assertEqual(self.filed(), [])
-
-    def test_two_table_headers_with_no_data_row_are_refused(self):
-        header = "| # | Idea | What was done | What verified it |\n| --- | --- | --- | --- |\n"
-        text = ("# SLOW summary: add the retry limit\n\n" + header + "\n" + header +
-                "\nLeftovers: none\nRollback: git revert HEAD\n")
-        self.write_summary(text)
-        rc, out, err = self.done([], notes=False)
-        self.assertEqual(rc, 2, err or out)
-        self.assertIn("FAIL summary - no markdown table", out)
-        self.assertEqual(self.filed(), [])
-
-    def test_code_the_engine_already_committed_gets_the_summary_as_its_own_commit(self):
+    def test_code_the_engine_already_committed_gets_no_second_commit(self):
         # A z-dev-team run merges its slices itself, so slow-done finds the
-        # named paths clean. The summary still lands in git, on its own.
-        self.write_summary()
+        # named paths clean: nothing left to commit, no summary commit either.
         self.change()
         subprocess.run(["git", "add", "app.py"], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "slice one"], cwd=self.root, check=True)
         engine_commit = self.git("rev-parse", "HEAD").stdout
         rc, out, err = self.done(["app.py"])
         self.assertEqual(rc, 0, err or out)
-        self.assertIn("SLOW-DONE committed", out)
+        self.assertIn("SLOW-DONE already-committed", out)
         self.assertIn("ALREADY app.py", out)
         self.assertNotIn("SLOW-DONE clean", out)
-        self.assertEqual(self.git("rev-parse", "HEAD~1").stdout, engine_commit)
-        tracked = self.git("show", "--name-only", "--format=", "HEAD").stdout.split()
-        self.assertEqual(tracked, [".done-slow/" + self.filed()[0]])
+        self.assertEqual(self.git("rev-parse", "HEAD").stdout, engine_commit)
+        self.assert_no_filing()
 
-    def done_at(self, summary, paths, check=None):
-        args = ["slow-done", "--summary-file", summary, "--message-file", self.msg,
-                "--gitlab-file", self.note]
-        if check is not None:
-            args += ["--check", check]
-        return run_at_cwd(args + ["--"] + paths, self.root)
-
-    def test_a_summary_inside_a_named_folder_is_not_a_changed_file(self):
-        # Review finding (2026-11-27): the summary used to be moved away first and
-        # then reported as a path "not in this repo", after it was already filed.
-        os.makedirs(os.path.join(self.root, "docs"))
-        summary = os.path.join("docs", "summary.md")
-        with open(os.path.join(self.root, summary), "w", encoding="utf-8") as fh:
-            fh.write(SUMMARY)
-        self.change()
-        self.change(os.path.join("docs", "guide.md"), "guide\n")
-        rc, out, err = self.done_at(summary, ["app.py", "docs"], check="true")
-        self.assertEqual(rc, 0, err or out)
-        self.assertIn("SLOW-DONE committed", out)
-        self.assertEqual(len(self.filed()), 1, out)
-        tracked = sorted(self.git("show", "--name-only", "--format=", "HEAD").stdout.split())
-        self.assertEqual(tracked, sorted([".done-slow/" + self.filed()[0], "app.py",
-                                          "docs/guide.md"]))
-
-    def test_a_secret_under_a_named_folder_stops_before_anything_is_filed(self):
-        self.write_summary()
+    def test_a_secret_under_a_named_folder_stops_the_commit(self):
         os.makedirs(os.path.join(self.root, "config"))
         self.change(os.path.join("config", "credentials"), "token=1\n")
         rc, out, err = self.done(["config"], check="true")
         self.assertEqual(rc, 2, err or out)
         self.assertIn("FAIL secret: config/credentials", out)
-        self.assertEqual(self.filed(), [])
-        self.assertTrue(os.path.exists(self.summary))
+        self.assert_no_filing()
         self.assertNotEqual(self.git("rev-parse", "--verify", "HEAD").returncode, 0)
-
-    def test_a_summary_written_over_a_tracked_file_is_refused_and_left_in_place(self):
-        os.makedirs(os.path.join(self.root, "docs"))
-        readme = os.path.join(self.root, "docs", "README.md")
-        with open(readme, "w", encoding="utf-8") as fh:
-            fh.write("guide\n")
-        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "docs"], cwd=self.root, check=True)
-        with open(readme, "w", encoding="utf-8") as fh:
-            fh.write(SUMMARY)
-        before = self.git("rev-parse", "HEAD").stdout
-        rc, out, err = self.done_at(os.path.join("docs", "README.md"), ["docs"], check="true")
-        self.assertEqual(rc, 2, err or out)
-        self.assertIn("FAIL summary: docs/README.md is a tracked file", out)
-        self.assertTrue(os.path.exists(readme))
-        self.assertEqual(self.filed(), [])
-        self.assertEqual(self.git("rev-parse", "HEAD").stdout, before)
-        self.assertEqual(self.git("status", "--porcelain").stdout.rstrip("\n"),
-                         " M docs/README.md")
-
-    def test_rerunning_with_the_filed_summary_files_no_second_copy(self):
-        self.write_summary()
-        self.change()
-        self.assertEqual(self.done(["app.py"], check="true")[0], 0)
-        filed = self.filed()
-        self.assertEqual(len(filed), 1, filed)
-        rc, out, err = self.done_at(os.path.join(self.root, ".done-slow", filed[0]), ["app.py"])
-        self.assertEqual(rc, 0, err or out)
-        self.assertEqual(self.filed(), filed)
-        self.assertIn("SLOW-DONE already-committed", out)
-
-    def test_a_named_path_the_check_removes_fails_before_filing(self):
-        # The paths are read again after the check, so a vanished one is judged
-        # before the summary is filed, not after.
-        self.write_summary()
-        self.change("extra.txt", "scratch\n")
-        rc, out, err = self.done(["extra.txt"], check="rm extra.txt")
-        self.assertEqual(rc, 2, err or out)
-        self.assertIn("FAIL path: extra.txt", out)
-        self.assertEqual(self.filed(), [])
-        self.assertTrue(os.path.exists(self.summary))
-
-    def test_the_missing_check_next_line_names_the_real_check(self):
-        self.write_summary()
-        self.change()
-        rc, out, err = self.done(["app.py"])
-        self.assertEqual(rc, 2, err or out)
-        self.assertIn("FAIL check - files changed and no --check was given", out)
-        nxt = [line for line in out.splitlines() if line.startswith("NEXT:")]
-        self.assertEqual(nxt, ["NEXT: pass --check <the command that proves the "
-                               "change works for real: the test command, and the "
-                               "app, CLI or page when the change has one> and run "
-                               "slow-done again. Do not push."], out)
-        self.assertIn("the command that proves the change works for real", nxt[0])
-        self.assertEqual(self.filed(), [])
-        self.assertNotEqual(self.git("rev-parse", "--verify", "HEAD").returncode, 0)
-        rc, out, err = self.done(["app.py"], check="exit 1")
-        self.assertEqual(rc, 1, err or out)
-        self.assertIn("FAIL check - exit 1", out)
-        self.assertIn("Nothing was filed or committed", out)
-        self.assertEqual(self.filed(), [])
-        rc, out, err = self.done(["app.py"], check="true")
-        self.assertEqual(rc, 0, err or out)
-        self.assertIn("SLOW-DONE committed", out)
-
-    def test_the_check_runs_once_before_the_summary_is_filed(self):
-        # The gate runs before anything is filed; the commit code it calls after
-        # that is slow-done's own, so the check does not run a second time.
-        self.write_summary()
-        self.change()
-        rc, out, err = self.done(
-            ["app.py"], check="test ! -d .done-slow && echo run >> check.log")
-        self.assertEqual(rc, 0, err or out)
-        self.assertIn("SLOW-DONE committed", out)
-        with open(os.path.join(self.root, "check.log"), encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), "run\n")
 
 
 def run_at_cwd(args, cwd):

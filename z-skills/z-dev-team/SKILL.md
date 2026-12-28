@@ -122,7 +122,7 @@ Pick the first rule that matches:
 5. "Review this PR / audit this code" with nothing to write: run `devteam review-pr <range> [--shards N]`, launch the reviewers, end the turn, read their reports.
 6. Anything larger (≥2 slices, design choices, shared interfaces, migration/codemod, refactor, test backfill, perf, infra/CI/deploy, docs at scale, new project, feasibility research): use the **Pipeline** below.
 
-Unsure and `PACE: direct` stays on rule 1. Unsure and `PACE: short` stays on rule 3. `PACE: fast` starts the plan the handoff brought and does not add a reviewer the engine did not print. When the prelude prints `PACE: slow`, follow that `NEXT`; the slow branch replaces this routing. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` files the summary table under `.done-slow`. Unsure and `PACE: full` goes one level up. A small task that grows a second slice promotes.
+Unsure and `PACE: direct` stays on rule 1. Unsure and `PACE: short` stays on rule 3. `PACE: fast` starts the plan the handoff brought and does not add a reviewer the engine did not print. When the prelude prints `PACE: slow`, follow that `NEXT`; the slow branch replaces this routing. Under SLOW nobody is asked: quality first, the best approach is chosen and carried out without approval, the change is reviewed and fixed until a review is clean, and `handoff.py slow-done` commits the paths this task changed; the summary table stays in the chat. Unsure and `PACE: full` goes one level up. A small task that grows a second slice promotes.
 
 ## When you write a plan
 
@@ -235,9 +235,9 @@ reviewer pass on the whole final diff; fix every BLOCKER or MAJOR on the main th
 again on the new delta until a review is clean, three rounds at most; name what is left in the summary. Exception:
 when `.brainstorm/drafts/chain.json` carries `"arena": true` (the decision was validated in z-arena by
 z-brainstorming), skip that extra pass and go straight to `slow-done`; the engine's own review and checks stand.
-Then `handoff.py slow-done` files the summary table under `.done-slow` and commits it; code this engine already committed is not
-committed twice.
-Show `SUMMARY`, `COMMIT` and `GITLAB` in the chat. Do not push.
+Then `handoff.py slow-done` commits the paths this task changed; code this engine already committed is not
+committed twice, and the summary table stays in the chat.
+Show `COMMIT` and `GITLAB` in the chat. Do not push.
 Report concisely: what was built, files changed, how it meets the request, review/verification outcome,
 final gate, trade-offs, high-risk assumptions that stood, remaining minor suggestions, `attempt/*`
 branches the user may delete. End with the final slice table.
